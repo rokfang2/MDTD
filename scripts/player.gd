@@ -351,13 +351,17 @@ func attack_trail_cells() -> Array[Rect2]:
 			cells.append(Rect2(Vector2(x if attack_facing > 0 else -x - 4, y), Vector2(4, 4)))
 	return cells
 
+func ghost_rect(ghost: Dictionary) -> Rect2:
+	var rect = PixelArt.floor_rect(ghost.texture, ghost.pos - position)
+	if ghost.flip:
+		# draw_texture_rect espelha com largura negativa e NÃO desloca a origem:
+		# somar a largura aqui jogava a sombra do dash à esquerda para longe, à direita.
+		rect.size.x *= -1
+	return rect
+
 func _draw() -> void:
 	for ghost in ghosts:
-		var rect = PixelArt.floor_rect(ghost.texture, ghost.pos - position)
-		if ghost.flip:
-			rect.position.x += rect.size.x
-			rect.size.x *= -1
-		draw_texture_rect(ghost.texture, rect, false, Color(0.45, 1, 0.8, ghost.life * 2.8))
+		draw_texture_rect(ghost.texture, ghost_rect(ghost), false, Color(0.45, 1, 0.8, ghost.life * 2.8))
 	for cell in attack_trail_cells():
 		var color = Color("594334")
 		if cell.position.y in [float(SLASH_CENTER_Y - 4), float(SLASH_CENTER_Y)]:

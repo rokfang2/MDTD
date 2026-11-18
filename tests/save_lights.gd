@@ -110,11 +110,29 @@ func _run() -> void:
 	world.enemies.clear()
 	check(world.checkpoint_lit and world.lotus_state == "opening" and world.lotus_at == first and player.position.is_equal_approx(first), "renascer no ponto começa a abrir a lótus")
 	check(world.lotus_frame() == 0, "a abertura começa pelo botão fechado")
+	check(world.respawn_hold and not player.visible and not player.enabled, "druida fica oculto e parado enquanto a lótus abre")
 	await frames(60)
 	var middle = world.lotus_frame()
 	check(world.lotus_state == "opening" and middle > 0 and middle < PixelArt.LOTUS_FRAMES - 1, "no meio do tempo a lótus está parcialmente aberta (quadro %d)" % middle)
-	await frames(80)
+	check(not player.visible and not player.enabled and player.position.is_equal_approx(first), "no meio da abertura o druida continua oculto e no ponto")
+	var hp_before = player.hp
+	player.take_damage(1, first + Vector2(40,0))
+	check(player.hp == hp_before, "oculto, o druida não recebe dano")
+	var early_frame = false
+	var early_visible = false
+	for i in range(200):
+		await frames(1)
+		if world.lotus_state == "opening":
+			if world.lotus_frame() == PixelArt.LOTUS_FRAMES - 1:
+				early_frame = true
+			if player.visible:
+				early_visible = true
+		else:
+			break
+	check(not early_frame, "o último quadro só aparece quando a abertura termina")
+	check(not early_visible, "druida nunca aparece antes do último quadro")
 	check(world.lotus_state == "open" and world.lotus_frame() == PixelArt.LOTUS_FRAMES - 1, "ao fim da abertura a lótus está totalmente aberta")
+	check(not world.respawn_hold and player.visible and player.enabled, "no último quadro o druida aparece e volta a ser controlável")
 
 	# --- orar de novo fecha; outro raio move a lótus --------------------------
 	await pray_at(first)

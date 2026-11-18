@@ -52,6 +52,7 @@ const LOTUS_OPEN_TIME = 1.2      # abertura dos seis quadros
 var lotus_state = "none"         # none | closed | opening | open
 var lotus_at = Vector2.ZERO
 var lotus_timer = 0.0
+var respawn_hold = false         # druida oculto e parado até a lótus chegar ao último quadro
 var gem_art = preload("res://scripts/style_atlas.gd").texture(7)
 # Diretor de áudio de Main; nulo em testes que criam o mundo sozinho (tudo abaixo tolera isso).
 var audio = null
@@ -98,6 +99,10 @@ func _ready() -> void:
 		lotus_state = "opening"
 		lotus_at = checkpoint
 		lotus_timer = 0.0
+		# O druida só surge quando a lótus termina de abrir.
+		respawn_hold = true
+		player.enabled = false
+		player.visible = false
 	player.slash.connect(_on_slash)
 	player.hurt.connect(func(): shake = 9; sound.emit("druida_dano"))
 	player.dashed.connect(func(): sound.emit("dash"))
@@ -195,7 +200,7 @@ func _physics_process(dt: float) -> void:
 		sound.emit("mapa_abrir" if map_open else "mapa_fechar")
 	if audio != null:
 		audio.set_sensory(player.inverted > 0, player.numb > 0)
-	player.visible = not map_open
+	player.visible = not map_open and not respawn_hold
 	player.set_physics_process(not map_open)
 	if map_open:
 		queue_redraw()
@@ -242,7 +247,7 @@ func _tick_trail(dt: float) -> void:
 	if _tick_prayer(dt):
 		return
 	for at in Level.LOTUSES:
-		if player.position.distance_to(at) < 90:
+		if player.position.distance_to(at) < 90 and not respawn_hold:
 			prompt = "E  ·  ajoelhar na luz, orar e salvar"
 			if Input.is_action_just_pressed("interact") and player.enabled and player.is_on_floor():
 				activate_lotus(at)
@@ -328,14 +333,20 @@ func _tick_lotus(dt: float) -> void:
 		return
 	lotus_timer += dt
 	if lotus_state == "opening" and lotus_timer >= LOTUS_OPEN_DELAY + LOTUS_OPEN_TIME:
-		lotus_state = "open"
+		lotus_state = "open"   # último quadro: é agora que o druida aparece
 		burst(lotus_at + Vector2(0,-31), Color("ffdfa0"), 14)
+		if respawn_hold:
+			respawn_hold = false
+			player.enabled = true
+			player.visible = not map_open
+			player.invulnerable = maxf(player.invulnerable, 0.6)
 
 func lotus_frame() -> int:
 	# 0 = botão fechado; 5 = aberta. Só avança no estado "opening".
 	if lotus_state == "opening":
 		var t = clampf((lotus_timer - LOTUS_OPEN_DELAY) / LOTUS_OPEN_TIME, 0.0, 1.0)
-		return mini(PixelArt.LOTUS_FRAMES - 1, int(t * PixelArt.LOTUS_FRAMES))
+		# Durante a abertura mostra só os quadros 0 a 4; o último (5) é o estado "open".
+		return mini(PixelArt.LOTUS_FRAMES - 2, int(t * (PixelArt.LOTUS_FRAMES - 1)))
 	if lotus_state == "open":
 		return PixelArt.LOTUS_FRAMES - 1
 	return 0
