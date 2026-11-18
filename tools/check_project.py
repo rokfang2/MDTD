@@ -68,7 +68,7 @@ def main():
     suites = ['verify', 'movement_review', 'review_regressions', 'map_expansion',
               'readability_review', 'art_presentation', 'motion_animation', 'motion_wood',
               'arm_swing', 'full_motion_cycle', 'run_cadence', 'sword_cut', 'resource_visibility',
-              'stationary_prayer', 'new_map_routes', 'map_projection', 'qa_environment_cohesion',
+              'stationary_prayer', 'save_lights', 'new_map_routes', 'map_projection', 'qa_environment_cohesion',
               'boss_encounter', 'qa_soil_geometry', 'qa_boss_counterplay', 'menu_original', 'audio_director']
     current_namespace = None
     for suite in suites:

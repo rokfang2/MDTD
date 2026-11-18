@@ -43,6 +43,15 @@ var prayer_elapsed = 0.0
 var praying = false
 var map_open = false
 var lotus_art = PixelArt.actor(7)
+# Pontos de salvamento: raios de luz do topo da tela. Orar num raio faz nascer uma
+# lótus branca FECHADA; ela só se abre quando o druida renasce ali depois de morrer.
+const RAY_ALPHA = 0.6            # raios um pouco transparentes
+const LOTUS_FORM_TIME = 0.5      # botão surgindo do chão após a oração
+const LOTUS_OPEN_DELAY = 0.45    # pausa antes de abrir, já com o druida de pé no ponto
+const LOTUS_OPEN_TIME = 1.2      # abertura dos seis quadros
+var lotus_state = "none"         # none | closed | opening | open
+var lotus_at = Vector2.ZERO
+var lotus_timer = 0.0
 var gem_art = preload("res://scripts/style_atlas.gd").texture(7)
 # Diretor de áudio de Main; nulo em testes que criam o mundo sozinho (tudo abaixo tolera isso).
 var audio = null
@@ -84,6 +93,11 @@ func _ready() -> void:
 	player.z_index = 10
 	player.has_fragment = flower
 	player.position = checkpoint if mode == "trail" else Vector2(220, 590)
+	if mode == "trail" and checkpoint_lit:
+		# Renascimento (ou Continuar): a lótus guardada no ponto se abre.
+		lotus_state = "opening"
+		lotus_at = checkpoint
+		lotus_timer = 0.0
 	player.slash.connect(_on_slash)
 	player.hurt.connect(func(): shake = 9; sound.emit("druida_dano"))
 	player.dashed.connect(func(): sound.emit("dash"))
@@ -188,6 +202,7 @@ func _physics_process(dt: float) -> void:
 		return
 	flower_cooldown = maxf(0, flower_cooldown - dt)
 	pulse_time = maxf(0,pulse_time-dt)
+	_tick_lotus(dt)
 	shake = maxf(0, shake - dt * 25)
 	var desired_x = clampf(player.position.x + player.facing * 65, 640, Level.WIDTH - 640) if mode == "trail" else 640.0
 	camera_target = lerpf(camera_target, desired_x, 1.0 - exp(-7.0 * dt))
@@ -228,7 +243,7 @@ func _tick_trail(dt: float) -> void:
 		return
 	for at in Level.LOTUSES:
 		if player.position.distance_to(at) < 90:
-			prompt = "E  ·  ajoelhar, orar e salvar no lótus"
+			prompt = "E  ·  ajoelhar na luz, orar e salvar"
 			if Input.is_action_just_pressed("interact") and player.enabled and player.is_on_floor():
 				activate_lotus(at)
 	for item in Level.MEMORIES:
@@ -299,11 +314,31 @@ func _complete_lotus(at: Vector2) -> void:
 	checkpoint_lit = true
 	checkpoint = at
 	player.hp = 5
+	lotus_state = "closed"   # orar sempre deixa a lótus branca fechada, mesmo ao reafirmar
+	lotus_at = at
+	lotus_timer = 0.0
 	checkpoint_activated.emit(checkpoint)
 	toast.emit("ORAÇÃO CONCLUÍDA  ·  progresso salvo")
 	sound.emit("lotus_reafirmado" if revisit else "lotus_salvo")
 	_refresh_lotus_audio()
 	burst(at + Vector2(0,-31), Color("ffdfa0"), 30)
+
+func _tick_lotus(dt: float) -> void:
+	if lotus_state == "none":
+		return
+	lotus_timer += dt
+	if lotus_state == "opening" and lotus_timer >= LOTUS_OPEN_DELAY + LOTUS_OPEN_TIME:
+		lotus_state = "open"
+		burst(lotus_at + Vector2(0,-31), Color("ffdfa0"), 14)
+
+func lotus_frame() -> int:
+	# 0 = botão fechado; 5 = aberta. Só avança no estado "opening".
+	if lotus_state == "opening":
+		var t = clampf((lotus_timer - LOTUS_OPEN_DELAY) / LOTUS_OPEN_TIME, 0.0, 1.0)
+		return mini(PixelArt.LOTUS_FRAMES - 1, int(t * PixelArt.LOTUS_FRAMES))
+	if lotus_state == "open":
+		return PixelArt.LOTUS_FRAMES - 1
+	return 0
 
 func _enemy_floor(enemy: Dictionary) -> Rect2:
 	for floor_rect in platforms:
@@ -548,8 +583,7 @@ func burst(at: Vector2, color: Color, amount: int) -> void:
 
 func _draw() -> void:
 	if mode == "trail":
-		for at in Level.LOTUSES:
-			_draw_lotus(at, checkpoint == at and checkpoint_lit)
+		_draw_save_lights()
 		for memory in Level.MEMORIES:
 			if memory.id not in memories:
 				var p = memory.pos + Vector2(0, -30 + sin(clock * 3) * 5)
@@ -634,7 +668,7 @@ func _draw_map() -> void:
 		_draw_map_marker(map_point(at),Color("ffeab0"),5)
 	_draw_map_marker(map_point(Vector2(Level.PORTAL_X,Level.PORTAL_Y)),Color("f4e8ca"),6)
 	_draw_map_marker(map_point(player.position),Color("24d9e2"),6)
-	draw_string(ThemeDB.fallback_font,Vector2(left+20,top+389),"CIANO  você     DOURADO  lótus     ROSA  memória     BRANCO  ninho",HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color("bac5bd"))
+	draw_string(ThemeDB.fallback_font,Vector2(left+20,top+389),"CIANO  você     DOURADO  luz de oração     ROSA  memória     BRANCO  ninho",HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color("bac5bd"))
 
 func map_point(at: Vector2) -> Vector2:
 	return Vector2(camera.position.x-560+clampf(at.x,0,Level.WIDTH)*1120.0/Level.WIDTH,camera.position.y-186+clampf(at.y,0,720)*0.36)
@@ -654,6 +688,37 @@ func _draw_warning(x: float, width: float, alpha: float) -> void:
 	draw_rect(Rect2(x - width, 581, width * 2, 9), Color(1, 0.6, 0.3, alpha + sin(clock * 18) * 0.15))
 	for i in range(5):
 		draw_line(Vector2(x - width + i * width / 2, 572), Vector2(x - width + i * width / 2 + 8, 560), Color("ffbd72"), 2)
+
+func _draw_save_lights() -> void:
+	for i in range(Level.LOTUSES.size()):
+		var at = Level.LOTUSES[i]
+		var here = lotus_state != "none" and lotus_at == at
+		var alpha = RAY_ALPHA + sin(clock * 1.6 + i * 1.7) * 0.05 + (0.06 if here else 0.0)
+		if praying and prayer_at == at:
+			# A luz se intensifica enquanto o druida reza.
+			alpha += 0.22 * clampf(prayer_elapsed / 1.4, 0.0, 1.0)
+		var ray = PixelArt.light_ray(i % PixelArt.RAY_FILES.size())
+		draw_texture_rect(ray, PixelArt.light_ray_rect(i % PixelArt.RAY_FILES.size(), at), false, Color(1, 1, 1, clampf(alpha, 0.0, 0.9)))
+		# Fagulhas sobem dentro do raio.
+		for k in range(4):
+			var p = at + Vector2(sin(clock * 0.9 + i * 2.3 + k * 1.9) * 34, -14 - fposmod(clock * 16 + k * 37 + i * 11, 150))
+			draw_rect(Rect2(p.snapped(Vector2(4, 4)), Vector2(4, 4)), Color(1.0, 0.91, 0.65, 0.55))
+	if lotus_state != "none":
+		_draw_white_lotus()
+
+func _draw_white_lotus() -> void:
+	var texture = PixelArt.white_lotus(lotus_frame())
+	var tint = Color.WHITE
+	var rise = 0.0
+	if lotus_state == "closed":
+		var grow = clampf(lotus_timer / LOTUS_FORM_TIME, 0.0, 1.0)
+		tint.a = grow
+		rise = (1.0 - grow) * 12.0   # sobe do chão
+	draw_texture_rect(texture, PixelArt.floor_rect(texture, lotus_at + Vector2(0, rise)), false, tint)
+	if lotus_state == "open":
+		for i in range(5):
+			var p = lotus_at + Vector2(sin(clock + i * 2) * 38, -32 - fposmod(clock * 14 + i * 19, 58))
+			draw_rect(Rect2(p.snapped(Vector2(4, 4)), Vector2(4, 4)), Color("ffe8a6"))
 
 func _draw_lotus(at: Vector2, lit: bool) -> void:
 	draw_texture_rect(lotus_art, PixelArt.floor_rect(lotus_art, at), false, Color.WHITE if lit else Color("d7d6c4"))

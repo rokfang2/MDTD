@@ -35,7 +35,7 @@ O repositório contém os recursos usados pelo projeto; a pasta `.godot/` é rec
 | J/X/clique esquerdo | Golpe horizontal de madeira |
 | S/seta para baixo | Agachar parado |
 | S+Espaço | Descer de uma plataforma suspensa |
-| E | Interagir; ajoelhar e orar para salvar no lótus |
+| E | Interagir; ajoelhar e orar na luz para salvar |
 | Tab | Mapa |
 | Esc | Pausa |
 | M | Áudio |

@@ -1,0 +1,138 @@
+extends SceneTree
+
+# Pontos de salvamento: raios de luz do topo da tela no lugar das flores.
+# Orar num raio faz nascer uma lótus branca fechada; ela abre quando o druida renasce ali.
+# Grava progresso: exige o namespace isolado MushroomsStationaryPrayerQA (tools/check_project.py).
+
+const PixelArt = preload("res://scripts/pixel_art.gd")
+const Level = preload("res://scripts/level_data.gd")
+var game
+var world
+var player
+var checks = 0
+var failures = 0
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+func frames(count: int) -> void:
+	for i in range(count):
+		await physics_frame
+		await process_frame
+
+func check(value: bool, label: String) -> void:
+	checks += 1
+	print("PASS: " if value else "FAIL: ", label)
+	if not value:
+		failures += 1
+
+func reset(at: Vector2) -> void:
+	for action in ["left","right","down","jump","dash","attack","interact"]:
+		Input.action_release(action)
+	world._cancel_prayer()
+	player.restore(at)
+	await frames(8)
+
+func pray_at(lotus: Vector2) -> void:
+	await reset(lotus + Vector2(-40,0))
+	player.hp = 2
+	Input.action_press("interact")
+	await frames(1)
+	Input.action_release("interact")
+
+func opaque_bounds(texture: Texture2D) -> Rect2i:
+	return texture.get_image().get_used_rect()
+
+func _run() -> void:
+	var user_dir = OS.get_user_data_dir()
+	print("ISOLATED_USER_DIR: ",user_dir)
+	if not user_dir.ends_with("MushroomsStationaryPrayerQA"):
+		check(false,"teste de save exige namespace exclusivo MushroomsStationaryPrayerQA")
+		quit(1)
+		return
+
+	# --- arte -----------------------------------------------------------------
+	for variant in range(PixelArt.RAY_FILES.size()):
+		var ray = PixelArt.light_ray(variant)
+		var image = ray.get_image()
+		check(image.get_pixel(0,image.get_height()-1).a == 0.0 and image.get_pixel(image.get_width()-1,image.get_height()-1).a == 0.0, "raio %d tem fundo transparente (sem o preto da imagem original)" % variant)
+		check(image.get_used_rect().size.y >= 160, "raio %d é alto o bastante para vir do topo da tela" % variant)
+		var solid = 0
+		for y in range(image.get_height()):
+			for x in range(image.get_width()):
+				if image.get_pixel(x,y).a == 1.0:
+					solid += 1
+		check(solid > 1000, "raio %d tem feixe e poça de luz opacos para a transparência ser aplicada no desenho" % variant)
+	var widths = []
+	var all_grounded = true
+	for frame in range(PixelArt.LOTUS_FRAMES):
+		var texture = PixelArt.white_lotus(frame)
+		var used = opaque_bounds(texture)
+		widths.append(used.size.x)
+		if used.end.y != PixelArt.LOTUS_CELL.y or PixelArt.foot(texture) != PixelArt.LOTUS_CELL.y:
+			all_grounded = false
+	check(widths.size() == 6 and widths[0] < widths[5] and widths[0] <= 16, "lótus tem 6 quadros: botão fechado estreito até flor aberta larga %s" % [widths])
+	var monotonic = true
+	for i in range(1,widths.size()):
+		if widths[i] < widths[i-1]:
+			monotonic = false
+	check(monotonic, "a abertura só cresce de um quadro ao seguinte")
+	check(all_grounded, "todos os quadros da lótus pousam na mesma base do chão")
+
+	# --- jogo -----------------------------------------------------------------
+	game = load("res://scenes/main.tscn").instantiate()
+	root.add_child(game)
+	game.start_world("trail")
+	world = game.world
+	player = world.player
+	world.enemies.clear()
+	check(world.RAY_ALPHA < 1.0 and world.RAY_ALPHA > 0.3, "raios são um pouco transparentes (%s)" % world.RAY_ALPHA)
+	check(world.lotus_state == "none", "jornada nova: nenhuma lótus antes da primeira oração")
+	for i in range(Level.LOTUSES.size()):
+		var rect = PixelArt.light_ray_rect(i % PixelArt.RAY_FILES.size(), Level.LOTUSES[i])
+		check(rect.position.y <= 0.0 and rect.end.y >= Level.LOTUSES[i].y - 10.0 and rect.position.x < Level.LOTUSES[i].x and rect.end.x > Level.LOTUSES[i].x, "raio %d desce do topo da tela até o ponto de oração" % i)
+
+	# --- orar: nasce a lótus fechada -----------------------------------------
+	var first = Level.LOTUSES[0]
+	await pray_at(first)
+	check(world.praying and world.lotus_state == "none", "durante a oração ainda não há lótus")
+	await frames(90)
+	check(not world.praying and world.lotus_state == "closed" and world.lotus_at == first and world.lotus_frame() == 0, "oração concluída gera a lótus branca fechada no ponto")
+	await frames(150)
+	check(world.lotus_state == "closed" and world.lotus_frame() == 0, "a lótus permanece fechada enquanto o druida não morre")
+
+	# --- morrer e renascer: a lótus abre -------------------------------------
+	game.checkpoint = first
+	game.start_world("trail")
+	await frames(2)
+	world = game.world
+	player = world.player
+	world.enemies.clear()
+	check(world.checkpoint_lit and world.lotus_state == "opening" and world.lotus_at == first and player.position.is_equal_approx(first), "renascer no ponto começa a abrir a lótus")
+	check(world.lotus_frame() == 0, "a abertura começa pelo botão fechado")
+	await frames(60)
+	var middle = world.lotus_frame()
+	check(world.lotus_state == "opening" and middle > 0 and middle < PixelArt.LOTUS_FRAMES - 1, "no meio do tempo a lótus está parcialmente aberta (quadro %d)" % middle)
+	await frames(80)
+	check(world.lotus_state == "open" and world.lotus_frame() == PixelArt.LOTUS_FRAMES - 1, "ao fim da abertura a lótus está totalmente aberta")
+
+	# --- orar de novo fecha; outro raio move a lótus --------------------------
+	await pray_at(first)
+	await frames(90)
+	check(world.lotus_state == "closed" and world.lotus_frame() == 0, "orar de novo no mesmo raio fecha a lótus outra vez")
+	var second = Level.LOTUSES[1]
+	await pray_at(second)
+	await frames(90)
+	check(world.lotus_state == "closed" and world.lotus_at == second and world.checkpoint == second, "orar em outro raio leva a lótus fechada para lá")
+
+	# --- sem ponto ativo: nada abre -------------------------------------------
+	game.checkpoint = Vector2(130,490)
+	game.start_world("trail")
+	await frames(130)
+	check(game.world.lotus_state == "none" and not game.world.checkpoint_lit, "nascer no início, sem oração, não cria lótus")
+
+	game.persist_progress = false
+	game.queue_free()
+	await frames(2)
+	print("RESULT: ",checks-failures,"/",checks," save light checks passed")
+	quit(0 if failures == 0 else 1)
