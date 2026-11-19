@@ -55,7 +55,17 @@ func _run() -> void:
 	for variant in range(PixelArt.RAY_FILES.size()):
 		var ray = PixelArt.light_ray(variant)
 		var image = ray.get_image()
-		check(image.get_pixel(0,image.get_height()-1).a == 0.0 and image.get_pixel(image.get_width()-1,image.get_height()-1).a == 0.0, "raio %d tem fundo transparente (sem o preto da imagem original)" % variant)
+		check(image.get_pixel(0,0).a == 0.0 and image.get_pixel(image.get_width()-1,0).a == 0.0, "raio %d tem fundo transparente (sem o preto da imagem original)" % variant)
+		# Base reta, sem poça elíptica: as últimas linhas têm praticamente a mesma largura e terminam em corte horizontal.
+		var bottom = image.get_height() - 1
+		var row_widths = []
+		for y in [bottom, bottom - 2, bottom - 5]:
+			var count = 0
+			for x in range(image.get_width()):
+				if image.get_pixel(x, y).a > 0.5:
+					count += 1
+			row_widths.append(count)
+		check(row_widths[0] >= 30 and row_widths[0] - row_widths[2] <= 3 and row_widths[0] >= row_widths[1], "raio %d termina numa base reta, sem elipse %s" % [variant, row_widths])
 		check(image.get_used_rect().size.y >= 160, "raio %d é alto o bastante para vir do topo da tela" % variant)
 		var solid = 0
 		for y in range(image.get_height()):
@@ -83,10 +93,10 @@ func _run() -> void:
 		for x in range(image.get_width()):
 			if image.get_pixel(x, PixelArt.LOTUS_BASE_ROW - 1).a > 0.5:
 				base_count += 1
-		# Base do corpo no chão: em TODOS os quadros a última linha larga do corpo é a mesma, e ela assenta
-		# 4 px abaixo da linha do piso (flor plantada). Só a pétala da frente passa dessa linha.
+		# Base reta no chão: em TODOS os quadros a última linha da célula é opaca (base plana) e assenta
+		# 4 px abaixo da linha do piso (flor plantada).
 		var base_edge = drawn.position.y + PixelArt.LOTUS_BASE_ROW * PixelArt.SCALE
-		if base_count < widest * 0.6 or PixelArt.foot(texture) != PixelArt.LOTUS_BASE_ROW - PixelArt.LOTUS_SINK_ROWS or not is_equal_approx(base_edge, floor_at.y + PixelArt.LOTUS_SINK_ROWS * PixelArt.SCALE):
+		if base_count < 4 or PixelArt.foot(texture) != PixelArt.LOTUS_BASE_ROW - PixelArt.LOTUS_SINK_ROWS or not is_equal_approx(base_edge, floor_at.y + PixelArt.LOTUS_SINK_ROWS * PixelArt.SCALE):
 			all_grounded = false
 	check(widths.size() == 6 and widths[0] < widths[5] and widths[0] <= 16, "lótus tem 6 quadros: botão fechado estreito até flor aberta larga %s" % [widths])
 	var monotonic = true

@@ -29,13 +29,13 @@ const MOTION_CLIPS = {
 # Arte nativa em 4x (estilo A): sem quantização pela paleta compartilhada, para
 # manter o branco e o dourado da lótus e o creme dos raios.
 const LOTUS_SHEET = "res://assets/lotus_branca_v1.png"
-const LOTUS_CELL = Vector2i(40, 37)   # 6 quadros lado a lado, alinhados pela base do corpo da flor
+const LOTUS_CELL = Vector2i(40, 30)   # 6 quadros lado a lado, vistos de frente, com a base reta na última linha
 const LOTUS_FRAMES = 6                # 0 = botão fechado … 5 = totalmente aberta
-const LOTUS_BASE_ROW = 31             # linha onde acaba o corpo da flor em TODOS os quadros; a pétala da frente fica abaixo dela
+const LOTUS_BASE_ROW = 30             # a base reta da flor é a última linha da célula, igual em TODOS os quadros
 const LOTUS_SINK_ROWS = 1             # a base do corpo afunda 1 px nativo (4 px) no piso: flor plantada, não flutuando
 const GOLDEN_LOTUS = "res://assets/lotus_dourada_v1.png"   # mesmo quadro aberto da lótus branca, em ouro
 const RAY_FILES = ["res://assets/raio_luz_a_v1.png", "res://assets/raio_luz_b_v1.png"]   # a = diagonal, b = vertical
-const RAY_ANCHORS = [Vector2(20, 169), Vector2(20, 168)]   # centro da poça de luz, em pixels nativos
+const RAY_ANCHORS = [Vector2(23, 175), Vector2(20, 175)]   # meio da base reta do raio (embaixo, no chão), em pixels nativos
 
 static func motion_count(name: String) -> int:
 	assert(MOTION_CLIPS.has(name), "Clip desconhecido: " + name)
@@ -119,10 +119,10 @@ static func light_ray(variant: int) -> Texture2D:
 	return texture
 
 static func light_ray_rect(variant: int, at: Vector2) -> Rect2:
-	# A poça de luz fica deitada sobre o piso do ponto de oração.
+	# O raio termina numa base reta, assentada na linha do piso do ponto de oração.
 	var texture = light_ray(variant)
 	var anchor: Vector2 = RAY_ANCHORS[posmod(variant, RAY_FILES.size())]
-	return Rect2(at + Vector2(0, -10) - anchor * SCALE, texture.get_size() * SCALE)
+	return Rect2(at - anchor * SCALE, texture.get_size() * SCALE)
 
 static func guardian(striking: bool = false) -> Texture2D:
 	var key = "boss_strike" if striking else "boss_idle"
