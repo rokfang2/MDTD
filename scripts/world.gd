@@ -53,6 +53,11 @@ var lotus_state = "none"         # none | closed | opening | open
 var lotus_at = Vector2.ZERO
 var lotus_timer = 0.0
 var respawn_hold = false         # druida oculto e parado até a lótus chegar ao último quadro
+# Recompensa do chefe: uma luz aparece ao derrotá-lo; orar nela faz nascer a lótus dourada.
+const GOLDEN_BLOOM_TIME = 1.6    # a lótus dourada fica à mostra antes da tela de vitória
+var golden_lotus = false
+var golden_timer = 0.0
+var reward_claim_pending = false
 var gem_art = preload("res://scripts/style_atlas.gd").texture(7)
 # Diretor de áudio de Main; nulo em testes que criam o mundo sozinho (tudo abaixo tolera isso).
 var audio = null
@@ -283,8 +288,12 @@ func _tick_prayer(dt: float) -> bool:
 			if audio != null:
 				audio.prayer_end(true)
 			if mode == "arena":
+				# A lótus dourada só nasce depois da oração; a vitória espera ela se mostrar.
 				reward_ready = false
-				reward_claimed.emit()
+				golden_lotus = true
+				golden_timer = 0.0
+				reward_claim_pending = true
+				burst(reward_position + Vector2(0,-45), Color("ffd36a"), 22)
 			else:
 				_complete_lotus(prayer_at)
 	return true
@@ -437,6 +446,11 @@ func _tick_enemies(dt: float) -> void:
 func _tick_arena(dt: float) -> void:
 	if audio != null:
 		audio.set_danger(1.0 if boss.phase == 2 and boss.state not in ["dying", "defeated"] else 0.0)
+	if golden_lotus:
+		golden_timer += dt
+		if reward_claim_pending and golden_timer >= GOLDEN_BLOOM_TIME:
+			reward_claim_pending = false
+			reward_claimed.emit()
 	if _tick_prayer(dt):
 		return
 	if boss.active and boss.state != "phase_shift" and player.position.distance_to(boss.position + Vector2(0, -50)) < 80:
@@ -626,10 +640,13 @@ func _draw() -> void:
 					var height = 60 + (i % 3) * 12
 					for step in range(5):
 						draw_rect(Rect2(x - 8 + step * 2, 590 - height + step * height / 5, 8 + step * 4, height / 5 + 4), Color("e9a263").darkened(step * 0.09))
+		if reward_ready or golden_lotus:
+			_draw_reward_light()
 		if reward_ready:
-			_draw_lotus(reward_position,true)
 			var gem = reward_position + Vector2(0,-100+sin(clock*3)*8)
 			draw_texture_rect(gem_art, Rect2(gem + Vector2(-12, -18), Vector2(24, 34)), false)
+		if golden_lotus:
+			_draw_golden_lotus()
 	for shot in shots:
 		var at = shot.pos.snapped(Vector2(4, 4))
 		draw_rect(Rect2(at + Vector2(-12, -8), Vector2(24, 16)), Color("1c255f"))
@@ -716,6 +733,24 @@ func _draw_save_lights() -> void:
 			draw_rect(Rect2(p.snapped(Vector2(4, 4)), Vector2(4, 4)), Color(1.0, 0.91, 0.65, 0.55))
 	if lotus_state != "none":
 		_draw_white_lotus()
+
+func _draw_reward_light() -> void:
+	# Mesma luz dos pontos de oração, num tom dourado, caindo sobre o altar do chefe.
+	var alpha = RAY_ALPHA + 0.08 + sin(clock * 1.6) * 0.05
+	if praying and prayer_at == reward_position:
+		alpha += 0.22 * clampf(prayer_elapsed / 1.4, 0.0, 1.0)
+	draw_texture_rect(PixelArt.light_ray(1), PixelArt.light_ray_rect(1, reward_position), false, Color(1.0, 0.95, 0.76, clampf(alpha, 0.0, 0.9)))
+	for k in range(5):
+		var p = reward_position + Vector2(sin(clock * 0.9 + k * 1.9) * 34, -14 - fposmod(clock * 16 + k * 37, 150))
+		draw_rect(Rect2(p.snapped(Vector2(4, 4)), Vector2(4, 4)), Color(1.0, 0.82, 0.4, 0.6))
+
+func _draw_golden_lotus() -> void:
+	var grow = clampf(golden_timer / 0.5, 0.0, 1.0)
+	var texture = PixelArt.golden_lotus()
+	draw_texture_rect(texture, PixelArt.floor_rect(texture, reward_position + Vector2(0, (1.0 - grow) * 12.0)), false, Color(1, 1, 1, grow))
+	for i in range(6):
+		var p = reward_position + Vector2(sin(clock + i * 2) * 40, -32 - fposmod(clock * 14 + i * 19, 64))
+		draw_rect(Rect2(p.snapped(Vector2(4, 4)), Vector2(4, 4)), Color(1.0, 0.85, 0.42, grow))
 
 func _draw_white_lotus() -> void:
 	var texture = PixelArt.white_lotus(lotus_frame())

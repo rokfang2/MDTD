@@ -183,6 +183,8 @@ func _run() -> void:
 	await press("interact")
 	check(game.state != "victory" and game.world.praying, "recompensa também exige oração antes de salvar")
 	await frames(100)
+	check(game.state != "victory" and game.world.golden_lotus and not game.world.reward_ready, "lótus dourada nasce após a oração, antes da tela de vitória")
+	await frames(120)
 	check(game.state == "victory" and game.flower, "altar entrega fragmento e Calêndula")
 	game._read_save()
 	check(game.save_data.get("flower", false), "recompensa persiste no save")

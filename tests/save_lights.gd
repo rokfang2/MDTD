@@ -69,7 +69,24 @@ func _run() -> void:
 		var texture = PixelArt.white_lotus(frame)
 		var used = opaque_bounds(texture)
 		widths.append(used.size.x)
-		if used.end.y != PixelArt.LOTUS_CELL.y or PixelArt.foot(texture) != PixelArt.LOTUS_CELL.y:
+		var floor_at = Vector2(1000, 500)
+		var drawn = PixelArt.floor_rect(texture, floor_at)
+		var image = texture.get_image()
+		var widest = 0
+		for y in range(image.get_height()):
+			var count = 0
+			for x in range(image.get_width()):
+				if image.get_pixel(x,y).a > 0.5:
+					count += 1
+			widest = maxi(widest, count)
+		var base_count = 0
+		for x in range(image.get_width()):
+			if image.get_pixel(x, PixelArt.LOTUS_BASE_ROW - 1).a > 0.5:
+				base_count += 1
+		# Base do corpo no chão: em TODOS os quadros a última linha larga do corpo é a mesma, e ela assenta
+		# 4 px abaixo da linha do piso (flor plantada). Só a pétala da frente passa dessa linha.
+		var base_edge = drawn.position.y + PixelArt.LOTUS_BASE_ROW * PixelArt.SCALE
+		if base_count < widest * 0.6 or PixelArt.foot(texture) != PixelArt.LOTUS_BASE_ROW - PixelArt.LOTUS_SINK_ROWS or not is_equal_approx(base_edge, floor_at.y + PixelArt.LOTUS_SINK_ROWS * PixelArt.SCALE):
 			all_grounded = false
 	check(widths.size() == 6 and widths[0] < widths[5] and widths[0] <= 16, "lótus tem 6 quadros: botão fechado estreito até flor aberta larga %s" % [widths])
 	var monotonic = true

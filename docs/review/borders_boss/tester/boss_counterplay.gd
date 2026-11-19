@@ -129,6 +129,8 @@ func _run() -> void:
 		Input.action_release("interact")
 		check(world.praying and world.player.position == at and world.player.facing == -side,"reward prayer starts in place facing altar from side%d" % side)
 		await frames(90)
+		check(world.golden_lotus and not world.praying and world.boss.sprite.visible,"reward prayer grows the golden lotus from side%d while corpse remains visible" % side)
+		await frames(110)
 		check(completed[0] == (1 if side == -1 else 2) and not world.praying and world.boss.sprite.visible,"reward prayer completes from side%d while corpse remains visible" % side)
 	world.queue_free()
 	await frames(2)

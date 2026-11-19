@@ -247,7 +247,7 @@ func _run() -> void:
 	player.velocity = Vector2.ZERO
 	await frames(6)
 	world.activate_lotus(world.reward_position)
-	await frames(100)
+	await frames(220)
 	check(game.state == "victory" and audio.heard("cue:bencao_calendula") and audio.heard("speech:flor") and audio.focus == "blessing", "bênção da Calêndula com a voz da flor")
 
 	game.show_menu()

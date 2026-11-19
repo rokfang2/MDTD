@@ -29,8 +29,11 @@ const MOTION_CLIPS = {
 # Arte nativa em 4x (estilo A): sem quantização pela paleta compartilhada, para
 # manter o branco e o dourado da lótus e o creme dos raios.
 const LOTUS_SHEET = "res://assets/lotus_branca_v1.png"
-const LOTUS_CELL = Vector2i(40, 38)   # 6 quadros lado a lado, alinhados pela base
+const LOTUS_CELL = Vector2i(40, 37)   # 6 quadros lado a lado, alinhados pela base do corpo da flor
 const LOTUS_FRAMES = 6                # 0 = botão fechado … 5 = totalmente aberta
+const LOTUS_BASE_ROW = 31             # linha onde acaba o corpo da flor em TODOS os quadros; a pétala da frente fica abaixo dela
+const LOTUS_SINK_ROWS = 1             # a base do corpo afunda 1 px nativo (4 px) no piso: flor plantada, não flutuando
+const GOLDEN_LOTUS = "res://assets/lotus_dourada_v1.png"   # mesmo quadro aberto da lótus branca, em ouro
 const RAY_FILES = ["res://assets/raio_luz_a_v1.png", "res://assets/raio_luz_b_v1.png"]   # a = diagonal, b = vertical
 const RAY_ANCHORS = [Vector2(20, 169), Vector2(20, 168)]   # centro da poça de luz, em pixels nativos
 
@@ -89,8 +92,19 @@ static func white_lotus(frame: int) -> Texture2D:
 	_clean_alpha(pixels)
 	var texture = ImageTexture.create_from_image(pixels)
 	cache[key] = texture
-	# Todos os quadros encostam na base da célula; é ali que a lótus pousa no chão.
-	baselines[texture.get_instance_id()] = LOTUS_CELL.y
+	# A base do corpo (não a ponta da pétala da frente) assenta no chão, igual em todos os quadros.
+	baselines[texture.get_instance_id()] = LOTUS_BASE_ROW - LOTUS_SINK_ROWS
+	return texture
+
+static func golden_lotus() -> Texture2D:
+	var key = "golden_lotus"
+	if cache.has(key):
+		return cache[key]
+	var pixels = (load(GOLDEN_LOTUS) as Texture2D).get_image()
+	_clean_alpha(pixels)
+	var texture = ImageTexture.create_from_image(pixels)
+	cache[key] = texture
+	baselines[texture.get_instance_id()] = LOTUS_BASE_ROW - LOTUS_SINK_ROWS
 	return texture
 
 static func light_ray(variant: int) -> Texture2D:
