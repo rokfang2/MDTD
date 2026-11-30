@@ -138,6 +138,13 @@ func _run() -> void:
 	check(game.state == "menu" and game.menu_scene != null,"return from help reconstructs original menu")
 	menu = game.menu_scene
 	await click(button(menu,["Start"]),"Start")
+	check(game.state == "intro" and game.world == null and is_instance_valid(game.intro),"Start opens the image intro before the journey")
+	game.intro.age = 1.0
+	game.intro.skip()
+	for i in range(120):
+		if game.state == "playing":
+			break
+		await frames(1)
 	check(game.state == "playing" and game.world != null and game.checkpoint == Vector2(130,490),"Start enters playable trail at the initial checkpoint")
 	check(game.menu_scene == null and not is_instance_valid(menu),"starting gameplay removes original menu CanvasLayer and parallax")
 	Input.action_press("pause")

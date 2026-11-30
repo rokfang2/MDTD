@@ -42,6 +42,7 @@ __pycache__/
 # Only resources consumed by this project. Historical variants stay outside the published tree.
 /assets/*
 !/assets/fonts/
+!/assets/intro/
 !/assets/textures/
 !/assets/icon.svg
 !/assets/icon.svg.import

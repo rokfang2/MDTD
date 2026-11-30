@@ -4,6 +4,7 @@ const World = preload("res://scripts/world.gd")
 const AudioDirector = preload("res://scripts/audio_director.gd")
 const AudioCues = preload("res://scripts/audio_cues.gd")
 const OriginalMenu = preload("res://scenes/main_menu.tscn")
+const Intro = preload("res://scripts/intro.gd")
 const SAVE_PATH = "user://progress.json"
 const CREAM = Color("f4e8ca")
 const MINT = Color("a5d9bc")
@@ -34,6 +35,7 @@ var shutting_down = false
 var persist_progress = true
 var region_label: Label
 var menu_scene
+var intro
 
 func _ready() -> void:
 	get_tree().auto_accept_quit = false
@@ -163,8 +165,9 @@ func show_menu() -> void:
 	_clear(ui)
 	_clear(hud)
 	_remove_menu()
+	_remove_intro()
 	menu_scene = OriginalMenu.instantiate()
-	menu_scene.start_requested.connect(new_game)
+	menu_scene.start_requested.connect(start_intro)
 	menu_scene.continue_requested.connect(continue_game)
 	menu_scene.controls_requested.connect(show_controls)
 	menu_scene.exit_requested.connect(shutdown)
@@ -178,6 +181,25 @@ func _remove_menu() -> void:
 		remove_child(menu_scene)
 		menu_scene.queue_free()
 	menu_scene = null
+
+func start_intro() -> void:
+	# Start / Novo jogo: a introdução em imagens vem antes da jornada. Continuar vai direto ao jogo.
+	_remove_menu()
+	_remove_intro()
+	state = "intro"
+	intro = Intro.new()
+	intro.finished.connect(_intro_finished)
+	add_child(intro)
+
+func _intro_finished() -> void:
+	_remove_intro()
+	new_game()
+
+func _remove_intro() -> void:
+	if is_instance_valid(intro):
+		remove_child(intro)
+		intro.queue_free()
+	intro = null
 
 func show_controls() -> void:
 	_remove_menu()
