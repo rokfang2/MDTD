@@ -58,7 +58,6 @@ const GOLDEN_BLOOM_TIME = 1.6    # a lótus dourada fica à mostra antes da tela
 var golden_lotus = false
 var golden_timer = 0.0
 var reward_claim_pending = false
-var gem_art = preload("res://scripts/style_atlas.gd").texture(7)
 # Diretor de áudio de Main; nulo em testes que criam o mundo sozinho (tudo abaixo tolera isso).
 var audio = null
 var memory_emitters: Dictionary = {}
@@ -642,9 +641,6 @@ func _draw() -> void:
 						draw_rect(Rect2(x - 8 + step * 2, 590 - height + step * height / 5, 8 + step * 4, height / 5 + 4), Color("e9a263").darkened(step * 0.09))
 		if reward_ready or golden_lotus:
 			_draw_reward_light()
-		if reward_ready:
-			var gem = reward_position + Vector2(0,-100+sin(clock*3)*8)
-			draw_texture_rect(gem_art, Rect2(gem + Vector2(-12, -18), Vector2(24, 34)), false)
 		if golden_lotus:
 			_draw_golden_lotus()
 	for shot in shots:
