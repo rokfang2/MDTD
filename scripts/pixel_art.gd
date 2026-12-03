@@ -24,6 +24,19 @@ const MOTION_CLIPS = {
 	"pray": ["res://assets/prayer_native_v3.png",4,0,4]
 }
 
+# Pontos de salvamento: raios de luz do topo da tela e a lótus branca que
+# nasce fechada na oração e se abre quando o druida renasce ali.
+# Arte nativa em 4x (estilo A): sem quantização pela paleta compartilhada, para
+# manter o branco e o dourado da lótus e o creme dos raios.
+const LOTUS_SHEET = "res://assets/lotus_branca_v1.png"
+const LOTUS_CELL = Vector2i(40, 30)   # 6 quadros lado a lado, vistos de frente, com a base reta na última linha
+const LOTUS_FRAMES = 6                # 0 = botão fechado … 5 = totalmente aberta
+const LOTUS_BASE_ROW = 30             # a base reta da flor é a última linha da célula, igual em TODOS os quadros
+const LOTUS_SINK_ROWS = 1             # a base do corpo afunda 1 px nativo (4 px) no piso: flor plantada, não flutuando
+const GOLDEN_LOTUS = "res://assets/lotus_dourada_v1.png"   # mesmo quadro aberto da lótus branca, em ouro
+const RAY_FILES = ["res://assets/raio_luz_a_v1.png", "res://assets/raio_luz_b_v1.png"]   # a = diagonal, b = vertical
+const RAY_ANCHORS = [Vector2(23, 175), Vector2(20, 175)]   # meio da base reta do raio (embaixo, no chão), em pixels nativos
+
 static func motion_count(name: String) -> int:
 	assert(MOTION_CLIPS.has(name), "Clip desconhecido: " + name)
 	return MOTION_CLIPS[name][3]
@@ -68,6 +81,48 @@ static func actor(index: int) -> Texture2D:
 		pixels.resize(width,roundi(pixels.get_height()*float(width)/pixels.get_width()),Image.INTERPOLATE_NEAREST)
 	_clean_alpha(pixels)
 	return _remember(index,pixels)
+
+static func white_lotus(frame: int) -> Texture2D:
+	frame = clampi(frame, 0, LOTUS_FRAMES - 1)
+	var key = "white_lotus_%d" % frame
+	if cache.has(key):
+		return cache[key]
+	var sheet = load(LOTUS_SHEET) as Texture2D
+	var pixels = sheet.get_image().get_region(Rect2i(frame * LOTUS_CELL.x, 0, LOTUS_CELL.x, LOTUS_CELL.y))
+	_clean_alpha(pixels)
+	var texture = ImageTexture.create_from_image(pixels)
+	cache[key] = texture
+	# A base do corpo (não a ponta da pétala da frente) assenta no chão, igual em todos os quadros.
+	baselines[texture.get_instance_id()] = LOTUS_BASE_ROW - LOTUS_SINK_ROWS
+	return texture
+
+static func golden_lotus() -> Texture2D:
+	var key = "golden_lotus"
+	if cache.has(key):
+		return cache[key]
+	var pixels = (load(GOLDEN_LOTUS) as Texture2D).get_image()
+	_clean_alpha(pixels)
+	var texture = ImageTexture.create_from_image(pixels)
+	cache[key] = texture
+	baselines[texture.get_instance_id()] = LOTUS_BASE_ROW - LOTUS_SINK_ROWS
+	return texture
+
+static func light_ray(variant: int) -> Texture2D:
+	variant = posmod(variant, RAY_FILES.size())
+	var key = "light_ray_%d" % variant
+	if cache.has(key):
+		return cache[key]
+	var pixels = (load(RAY_FILES[variant]) as Texture2D).get_image()
+	_clean_alpha(pixels)
+	var texture = ImageTexture.create_from_image(pixels)
+	cache[key] = texture
+	return texture
+
+static func light_ray_rect(variant: int, at: Vector2) -> Rect2:
+	# O raio termina numa base reta, assentada na linha do piso do ponto de oração.
+	var texture = light_ray(variant)
+	var anchor: Vector2 = RAY_ANCHORS[posmod(variant, RAY_FILES.size())]
+	return Rect2(at - anchor * SCALE, texture.get_size() * SCALE)
 
 static func guardian(striking: bool = false) -> Texture2D:
 	var key = "boss_strike" if striking else "boss_idle"

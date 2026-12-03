@@ -4,6 +4,7 @@ const World = preload("res://scripts/world.gd")
 const AudioDirector = preload("res://scripts/audio_director.gd")
 const AudioCues = preload("res://scripts/audio_cues.gd")
 const OriginalMenu = preload("res://scenes/main_menu.tscn")
+const Intro = preload("res://scripts/intro.gd")
 const SAVE_PATH = "user://progress.json"
 const CREAM = Color("f4e8ca")
 const MINT = Color("a5d9bc")
@@ -34,6 +35,7 @@ var shutting_down = false
 var persist_progress = true
 var region_label: Label
 var menu_scene
+var intro
 
 func _ready() -> void:
 	get_tree().auto_accept_quit = false
@@ -163,8 +165,9 @@ func show_menu() -> void:
 	_clear(ui)
 	_clear(hud)
 	_remove_menu()
+	_remove_intro()
 	menu_scene = OriginalMenu.instantiate()
-	menu_scene.start_requested.connect(new_game)
+	menu_scene.start_requested.connect(start_intro)
 	menu_scene.continue_requested.connect(continue_game)
 	menu_scene.controls_requested.connect(show_controls)
 	menu_scene.exit_requested.connect(shutdown)
@@ -179,6 +182,25 @@ func _remove_menu() -> void:
 		menu_scene.queue_free()
 	menu_scene = null
 
+func start_intro() -> void:
+	# Start / Novo jogo: a introdução em imagens vem antes da jornada. Continuar vai direto ao jogo.
+	_remove_menu()
+	_remove_intro()
+	state = "intro"
+	intro = Intro.new()
+	intro.finished.connect(_intro_finished)
+	add_child(intro)
+
+func _intro_finished() -> void:
+	_remove_intro()
+	new_game()
+
+func _remove_intro() -> void:
+	if is_instance_valid(intro):
+		remove_child(intro)
+		intro.queue_free()
+	intro = null
+
 func show_controls() -> void:
 	_remove_menu()
 	state = "controls"
@@ -186,7 +208,7 @@ func show_controls() -> void:
 	_panel(ui, Rect2(230, 75, 820, 575), Color(0.035, 0.075, 0.1, 0.97))
 	_label(ui, "A memória do corpo", Vector2(280, 105), 38, CREAM, 720, true)
 	_label(ui, "Cada movimento é uma escolha. Cada luz, um retorno.", Vector2(282, 165), 18, MINT)
-	var rows = [["A / D   ou   ← / →", "Mover"], ["Espaço / W / ↑", "Pular · solte antes para um salto curto"], ["Shift / K", "Dash · invulnerabilidade breve"], ["J / X / clique esquerdo", "Lâmina de espinho"], ["E", "Lótus, memórias e passagem"], ["F", "Calêndula · após derrotar o guardião"], ["Esc   /   M", "Pausa   /   ativar ou silenciar som"]]
+	var rows = [["A / D   ou   ← / →", "Mover"], ["Espaço / W / ↑", "Pular · solte antes para um salto curto"], ["Shift / K", "Dash · invulnerabilidade breve"], ["J / X / clique esquerdo", "Lâmina de espinho"], ["E", "Luz de oração, memórias e passagem"], ["F", "Calêndula · após derrotar o guardião"], ["Esc   /   M", "Pausa   /   ativar ou silenciar som"]]
 	for i in range(rows.size()):
 		_label(ui, rows[i][0], Vector2(285, 222 + i * 41), 17, CREAM, 280)
 		_label(ui, rows[i][1], Vector2(565, 222 + i * 41), 17, Color("b5c7be"), 460)
@@ -198,7 +220,7 @@ func new_game() -> void:
 	flower = false
 	start_world("trail")
 	audio.play("lotus_renascimento")
-	show_notice("ENCONTRE O LÓTUS  ·  siga à direita e escute as memórias", 5)
+	show_notice("ENCONTRE A LUZ  ·  siga à direita e escute as memórias", 5)
 
 func continue_game() -> void:
 	var saved = save_data.get("checkpoint", [130, 490])
@@ -364,8 +386,8 @@ func _death() -> void:
 	state = "dead"
 	world.process_mode = Node.PROCESS_MODE_DISABLED
 	audio.on_player_death()
-	_overlay("A luz ainda se lembra", "O corpo se desfaz. O lótus acolhe o que resta.\n\nRenasça no último lótus ativado. As memórias permanecem.")
-	_button(ui, "Renascer no lótus", Vector2(347, 445), _respawn, true, 330).grab_focus()
+	_overlay("A luz ainda se lembra", "O corpo se desfaz. A lótus fechada guarda o que resta.\n\nRenasça na última luz onde você orou. As memórias permanecem.")
+	_button(ui, "Renascer na luz", Vector2(347, 445), _respawn, true, 330).grab_focus()
 	_button(ui, "Menu", Vector2(697, 445), show_menu, false, 205)
 
 func _respawn() -> void:
