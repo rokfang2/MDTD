@@ -78,7 +78,8 @@ const MUSIC = {
 	"verdejante": {"file": "music/musica_verdejante.ogg", "layer": "music/verdejante_perigo.ogg", "db": -4.0, "layer_db": -3.0},
 	"fronteira": {"file": "music/musica_fronteira.ogg", "layer": "music/fronteira_perigo.ogg", "db": -4.0, "layer_db": -3.0},
 	"rede": {"file": "music/musica_rede.ogg", "layer": "music/rede_perigo.ogg", "db": -4.0, "layer_db": -3.0},
-	"cordyceps": {"file": "music/combate_cordyceps.ogg", "layer": "music/combate_cordyceps_fase2.ogg", "db": -3.0, "layer_db": -2.0},
+	# Chefe: trilha tensa (batimento, clusters dissonantes, trítono). A versão rítmica anterior segue em assets/audio/music/combate_cordyceps*.ogg.
+	"cordyceps": {"file": "music/combate_cordyceps_tenso.ogg", "layer": "music/combate_cordyceps_tenso_fase2.ogg", "db": -3.0, "layer_db": -2.0},
 	"flor": {"file": "music/flor_sagrada_encontro.ogg", "db": -4.0},
 }
 
