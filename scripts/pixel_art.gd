@@ -201,17 +201,24 @@ static func plant_npc(variant: int, tint: int = 0) -> Texture2D:
 # Variedade de folhas no santuário, como na história: 0 = verde original,
 # 1 = folhas alaranjadas, 2 = folhas roxas. Só os pixels verdes e saturados
 # mudam de matiz; pele marrom, flor branca e contorno preto ficam iguais.
+# O laranja é contido (âmbar dourado, saturação limitada) para ficar perto
+# das cores reais de folhas de outono, sem virar marrom.
 static func _tint_leaves(pixels: Image, tint: int) -> void:
 	if tint == 0:
 		return
-	var target_hue = 0.08 if tint == 1 else 0.78
+	var target_hue = 0.11 if tint == 1 else 0.78
 	for y in range(pixels.get_height()):
 		for x in range(pixels.get_width()):
 			var c = pixels.get_pixel(x, y)
 			if c.a < 0.5:
 				continue
 			if c.g > c.r and c.g > c.b and c.s > 0.3:
-				pixels.set_pixel(x, y, Color.from_hsv(target_hue, c.s, c.v, c.a))
+				var sat = c.s
+				var val = c.v
+				if tint == 1:
+					sat = minf(sat, 0.65)
+					val = minf(val * 1.15, 1.0)
+				pixels.set_pixel(x, y, Color.from_hsv(target_hue, sat, val, c.a))
 
 # Contorno de 1 px nativo ao redor da silhueta, como o do druida e dos
 # inimigos: a imagem ganha 1 px de margem em cada lado e os pixels
