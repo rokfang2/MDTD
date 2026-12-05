@@ -94,19 +94,33 @@ func walk_point(target: Vector2) -> bool:
 	return success
 
 func metadata_checks() -> void:
-	var old_ground = [Rect2(-100,490,800,250),Rect2(700,444,340,300),Rect2(1140,466,250,300),Rect2(1390,506,1322,300),Rect2(2712,450,380,350),Rect2(3212,420,430,380),Rect2(3642,490,702,310),Rect2(4344,506,2172,300)]
-	var old_branches = [Rect2(420,414,160,20),Rect2(560,338,160,20),Rect2(690,262,550,20),Rect2(1210,338,170,20),Rect2(1350,414,180,20),Rect2(2412,430,180,20),Rect2(2632,360,180,20),Rect2(2780,282,750,20),Rect2(3430,360,190,20),Rect2(3650,430,180,20),Rect2(4500,430,190,20),Rect2(4710,354,190,20),Rect2(4900,278,840,20),Rect2(5600,354,190,20),Rect2(5810,430,190,20)]
-	var old_enemies = [[570,490,"scout"],[880,444,"scout"],[1770,506,"scout"],[2500,506,"scout"],[2910,450,"spitter"],[3410,420,"scout"],[4000,490,"spitter"],[4700,506,"scout"],[5900,506,"spitter"],[3100,282,"fly"],[5200,278,"fly"]]
 	var ground = Level.ground()
 	var branches = Level.branches()
 	check(Level.WIDTH==13032 and Level.PORTAL_X==12966 and Level.PORTAL_Y==506,"fase dobra para13032 e portal permanece em piso506")
-	check(ground.slice(0,8)==old_ground and branches.slice(0,15)==old_branches,"geometria histórica até6516 preservada integralmente")
-	var old_memories = [["roots",Vector2(820,444)],["border",Vector2(1900,506)],["canopy",Vector2(960,262)],["bridge",Vector2(2700,360)],["echo",Vector2(5500,278)]]
-	var old_progress = Level.LOTUSES.slice(0,2)==[Vector2(1490,506),Vector2(5310,506)]
-	for i in range(old_memories.size()):
-		old_progress = old_progress and Level.MEMORIES[i].id==old_memories[i][0] and Level.MEMORIES[i].pos==old_memories[i][1]
-	check(old_progress,"lótus e IDs/posições de memórias antigas preservam progresso existente")
-	check(Level.ENEMIES.slice(0,11)==old_enemies,"onze spawns históricos mantêm ordem e coordenadas")
+	# Redesenho da primeira fase (2026-12-05): a geometria antiga até 6516
+	# não existe mais — cada região tem identidade própria. O que se preserva
+	# é a travessia segura, os limites da arte e a ordem dos inimigos.
+	check(ground[0].position==Vector2(-100,490) and ground[-1].end.x==Level.WIDTH and ground[-1].position.y==506,"cadeia de chão liga o nascimento ao portal em piso506")
+	var regions_covered = true
+	for region in Level.REGIONS:
+		var covered = false
+		for surface in ground:
+			if surface.position.x < region["end"] and surface.end.x > region["start"]:
+				covered = true
+		regions_covered = regions_covered and covered
+	check(regions_covered,"cada uma das seis regiões tem chão próprio")
+	check(Level.LOTUSES==[Vector2(1490,506),Vector2(5310,506),Vector2(8470,506)],"três lótus: o quarto (10580,450) foi removido de propósito")
+	var memory_ids = ["roots","border","canopy","bridge","echo","sap","rings","threshold"]
+	var memory_positions = [Vector2(820,444),Vector2(1900,506),Vector2(960,262),Vector2(2700,360),Vector2(5500,278),Vector2(7470,278),Vector2(9500,220),Vector2(11680,298)]
+	var memories_ok = Level.MEMORIES.size()==8
+	for i in range(memory_ids.size()):
+		memories_ok = memories_ok and Level.MEMORIES[i].id==memory_ids[i] and Level.MEMORIES[i].pos==memory_positions[i]
+	check(memories_ok,"oito memórias mantêm IDs e posições")
+	var kinds = ["scout","scout","scout","scout","spitter","scout","spitter","scout","spitter","fly","fly","scout","scout","spitter","scout","spitter","fly","scout","scout","spitter","scout"]
+	var order_ok = Level.ENEMIES.size()==kinds.size()
+	for i in range(kinds.size()):
+		order_ok = order_ok and Level.ENEMIES[i][2]==kinds[i]
+	check(order_ok,"21 inimigos mantêm a ordem histórica de tipos")
 	var safe_steps = true
 	for i in range(1,ground.size()):
 		safe_steps = safe_steps and absf(ground[i].position.y-ground[i-1].position.y)<=90 and ground[i].position.x-ground[i-1].end.x<=130
@@ -126,8 +140,8 @@ func metadata_checks() -> void:
 		for lotus in Level.LOTUSES:
 			valid_spawns = valid_spawns and Vector2(enemy[0],enemy[1]).distance_to(lotus)>=140
 		valid_spawns = valid_spawns and supported
-	check(Level.ENEMIES.size()>=21 and valid_spawns,"novos inimigos têm apoio válido e ficam a140px dos lótus")
-	check(Level.LOTUSES.size()==4 and Level.MEMORIES.size()==8 and Level.NEW_ROUTE_LOOPS.size()>=3,"fase oferece quatro lótus oito memórias e três laços de retorno")
+	check(Level.ENEMIES.size()==21 and valid_spawns,"inimigos têm apoio válido e ficam a140px dos lótus")
+	check(Level.LOTUSES.size()==3 and Level.MEMORIES.size()==8 and Level.NEW_ROUTE_LOOPS.size()==3,"fase oferece três lótus oito memórias e três laços de retorno")
 	var regions_valid = Level.REGIONS.size()==6
 	for i in range(Level.REGIONS.size()):
 		regions_valid = regions_valid and Level.REGIONS[i].start==i*2172 and Level.REGIONS[i].end==(i+1)*2172
@@ -154,11 +168,9 @@ func _run() -> void:
 	await interact()
 	await frames(90)
 	check(world.checkpoint==Level.LOTUSES[2] and player.hp==5,"terceiro lótus conclui oração e checkpoint no piso seguro")
-	check(await travel_main(10580),"percurso principal alcança quarto lótus atravessando novos terraços")
-	player.hp = 2
-	await interact()
-	await frames(90)
-	check(world.checkpoint==Level.LOTUSES[3] and player.hp==5,"quarto lótus conclui oração no terraço450")
+	# O quarto lótus (10580,450) foi removido no redesenho: o trecho das
+	# copas até o portal é atravessado sem checkpoint no meio.
+	check(await travel_main(10580),"percurso principal atravessa as copas até o antigo quarto lótus")
 	check(entered==0,"antigo limite6516 não entrega mais o altar final")
 	check(await travel_main(Level.PORTAL_X+22),"percurso principal termina no novo portal após atravessar a bacia610")
 	check(visited_basins.has("sap") and visited_basins.has("vestibule"),"rota baixa realmente percorre os fundos650/610 sem ser bloqueada pelas raízes superiores")

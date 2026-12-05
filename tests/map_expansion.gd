@@ -124,9 +124,9 @@ func _run() -> void:
 	check(absf(player.position.y-262) < 3 and player.is_on_floor(), "entrada leste permite explorar rota superior no sentido contrário")
 	for route in [
 		{"start":Vector2(2372,506),"steps":[2500,2570,2700,2860],"top":282},
-		{"start":Vector2(3800,490),"steps":[3730,3550,3460],"top":282},
+		{"start":Vector2(3800,466),"steps":[3730,3550,3460],"top":282},
 		{"start":Vector2(4460,506),"steps":[4580,4650,4790,5020],"top":278},
-		{"start":Vector2(6000,506),"steps":[5900,5730,5650],"top":278}
+		{"start":Vector2(6000,650),"steps":[6040,6120,5940,5700,5500],"top":278}
 	]:
 		player.restore(route.start)
 		player.invulnerable = 100

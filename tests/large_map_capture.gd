@@ -53,7 +53,7 @@ func _run() -> void:
 		["06_canopy_gap",Vector2(9020,506)],
 		["07_old_canopy",Vector2(9500,220)],
 		["08_canopy_lower",Vector2(9950,578)],
-		["09_fourth_lotus",Vector2(10635,450)],
+		["09_copas_chao",Vector2(10635,506)],
 		["10_vestibule_lower",Vector2(11620,610)],
 		["11_vestibule_branch",Vector2(11850,222)],
 		["12_vestibule_crossroads",Vector2(11680,298)],
