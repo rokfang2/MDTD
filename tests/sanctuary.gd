@@ -2,8 +2,9 @@ extends SceneTree
 
 # Santuário do Lótus: o novo jogo nasce aqui, com as plantas ajoelhadas em
 # volta da lótus dourada; a saída à direita leva direto à primeira fase.
-# O título do menu usa duas fontes: medieval_sharp (fungo) para "Mushrooms"
-# e green_nature (planta) para "Deserve to Die", com o lema da dualidade.
+# O título do menu é uma imagem (title_logo.png): "Mushrooms" em lilás
+# apodrecido com cogumelos (fungo) e "Deserve to Die" em verde com vinhas
+# e lótus dourada (planta), sem subtítulo.
 
 const Sanctuary = preload("res://scripts/sanctuary_data.gd")
 var game
@@ -61,15 +62,16 @@ func _run() -> void:
 	# precisa cobrir a tela (a imagem enviada é 1672x941).
 	check(backdrop.get_image().get_size().x >= 1280 and backdrop.get_image().get_size().y >= 720, "a imagem do santuário cobre a tela")
 
-	# --- título do menu: dualidade planta e fungo ------------------------------
+	# --- título do menu: imagem com a dualidade planta e fungo --------------
+	# "Mushrooms" em lilás apodrecido com cogumelos e esporos (fungo),
+	# "Deserve to Die" em verde com vinhas e lótus dourada (planta).
+	# Sem subtítulo: o logo carrega a dualidade sozinho.
 	var menu = load("res://scenes/main_menu.tscn").instantiate()
-	var title = menu.find_child("Label", true, false) as RichTextLabel
-	check(title != null and title.text.contains("Mushrooms") and title.text.contains("Deserve to Die"), "o título do menu mantém o nome do jogo")
-	check(title != null and title.text.contains("Two kingdoms. One soil."), "o título traz o lema da dualidade")
-	var bold_font = title.get_theme_font("bold_font") if title != null else null
-	check(bold_font != null and bold_font.resource_path == "res://assets/fonts/medieval_sharp_regular.ttf", "Mushrooms usa a fonte afiada (fungo)")
-	var normal_font = title.get_theme_font("normal_font") if title != null else null
-	check(normal_font != null and normal_font.resource_path == "res://assets/fonts/green_nature.ttf", "Deserve to Die usa a fonte orgânica (planta)")
+	var vbox = menu.get_node("UI/HBoxContainer/MarginContainer/Menu/VBoxContainer")
+	var title = vbox.find_child("Title", true, false) as TextureRect
+	check(title != null and title.texture != null, "o título do menu é uma imagem")
+	check(title != null and title.texture.resource_path == "res://assets/textures/title_logo.png", "o título usa o logo com a dualidade planta e fungo")
+	check(vbox.find_child("Label", true, false) == null, "o menu não tem mais título em texto nem subtítulo")
 	menu.queue_free()
 
 	# --- novo jogo nasce no santuário ------------------------------------------

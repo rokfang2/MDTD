@@ -4,6 +4,7 @@
 [ext_resource type="FontFile" uid="uid://spk7gp8eoi7u" path="res://assets/fonts/green_nature.ttf" id="2_48xlc"]
 [ext_resource type="Texture2D" uid="uid://cq7m0pc6a1780" path="res://assets/textures/main_menu_bg_seamless.png" id="2_ce3w2"]
 [ext_resource type="FontFile" uid="uid://caxnn2nrvambr" path="res://assets/fonts/medieval_sharp_regular.ttf" id="3_ce3w2"]
+[ext_resource type="Texture2D" uid="uid://ze33b4uoye8v7" path="res://assets/textures/title_logo.png" id="4_ce3w2"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_gn21i"]
 content_margin_top = 40.0
@@ -92,21 +93,12 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_gn21i")
 layout_mode = 2
 theme_override_constants/separation = 58
 
-[node name="Label" type="RichTextLabel" parent="UI/HBoxContainer/MarginContainer/Menu/VBoxContainer" unique_id=1825597211]
+[node name="Title" type="TextureRect" parent="UI/HBoxContainer/MarginContainer/Menu/VBoxContainer" unique_id=1825597211]
+custom_minimum_size = Vector2(760, 270)
 layout_mode = 2
-theme_override_colors/font_outline_color = Color(0.21, 0.10814999, 0.006299994, 1)
-theme_override_constants/shadow_outline_size = 1
-theme_override_constants/outline_size = 18
-theme_override_fonts/normal_font = ExtResource("2_48xlc")
-theme_override_fonts/bold_font = ExtResource("3_ce3w2")
-theme_override_font_sizes/normal_font_size = 40
-bbcode_enabled = true
-text = "[color=#b5a7dc][b]Mushrooms[/b][/color] 
-[color=#4caf50]Deserve to Die[/color] 
-[color=#c0d1c3][font_size=16][b]Two kingdoms. One soil.[/b][/font_size][/color]"
-fit_content = true
-tab_size = 20
-horizontal_alignment = 1
+texture = ExtResource("4_ce3w2")
+expand_mode = 1
+stretch_mode = 5
 
 [node name="Start" type="Button" parent="UI/HBoxContainer/MarginContainer/Menu/VBoxContainer" unique_id=824969569]
 custom_minimum_size = Vector2(160, 60)
