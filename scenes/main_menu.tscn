@@ -94,7 +94,7 @@ layout_mode = 2
 theme_override_constants/separation = 58
 
 [node name="Title" type="TextureRect" parent="UI/HBoxContainer/MarginContainer/Menu/VBoxContainer" unique_id=1825597211]
-custom_minimum_size = Vector2(760, 270)
+custom_minimum_size = Vector2(520, 185)
 layout_mode = 2
 texture = ExtResource("4_ce3w2")
 expand_mode = 1
