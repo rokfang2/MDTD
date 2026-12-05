@@ -31,8 +31,8 @@ func wait_for(predicate: Callable, max_frames: int) -> bool:
 
 func _run() -> void:
 	# --- conteúdo -------------------------------------------------------------
-	check(Intro.SLIDES.size() == 5, "a introdução tem os 5 quadros do roteiro")
-	var starts = ["Há muito tempo", "Mas das raízes", "Os fungos devoraram", "Ainda assim", "Diante dele"]
+	check(Intro.SLIDES.size() == 6, "a introdução tem os 6 quadros do roteiro")
+	var starts = ["Há muito tempo", "Mas das profundezas", "A praga se espalhou", "Na escuridão", "Os que restaram", "Das preces"]
 	var order_ok = true
 	var images_ok = true
 	var seen = {}
@@ -47,7 +47,7 @@ func _run() -> void:
 				images_ok = false
 			seen[image.get_pixel(640, 360).to_html() + image.get_pixel(200, 600).to_html()] = true
 	check(order_ok, "os textos seguem a ordem do roteiro")
-	check(images_ok and seen.size() == 5, "as 5 imagens existem em 1280x720 e são diferentes entre si")
+	check(images_ok and seen.size() == 6, "as 6 imagens existem em 1280x720 e são diferentes entre si")
 
 	# --- Start abre a introdução ------------------------------------------
 	game = load("res://scenes/main.tscn").instantiate()

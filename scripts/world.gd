@@ -538,10 +538,10 @@ func _boss_attack(kind: String, target: Vector2, phase: int) -> void:
 			pulse_time = 0.65
 			if player.is_on_floor() and player.invulnerable <= 0:
 				player.inverted = 1.2 if phase == 1 else 1.6
-				toast.emit("CONTROLES INVERTIDOS  ·  esquerda ↔ direita")
+				# Sem texto: a inversão já aparece na linha de status do HUD.
 				sound.emit("controles_invertidos")
 			else:
-				toast.emit("PULSO EVITADO  ·  aproxime-se durante a recuperação")
+				# Sem "pulso evitado": a recuperação do chefe já é visível.
 				sound.emit("pulso_evitado")
 			hazards.append({"x": clampf(target.x, 80, 1170), "delay": 0.7, "life": 0.38, "width": 100.0, "hit": false})
 	sound.emit(AudioCues.BOSS_STRIKES.get(kind, "fase_dois"))
@@ -560,7 +560,7 @@ func _tick_shots(dt: float) -> void:
 			shot.life = 0
 			sound.emit("esporo_impacto")
 			sound.emit("dormencia_inicio")
-			toast.emit("DORMÊNCIA  ·  dash bloqueado por 1,7 s" + ("  ·  F para usar Calêndula" if flower else ""))
+			# Sem texto: a dormência já aparece na linha de status do HUD.
 	shots = shots.filter(func(s): return s.life > 0 and s.pos.x > -60 and s.pos.x < (Level.WIDTH + 60 if mode == "trail" else 1340))
 
 func _tick_hazards(dt: float) -> void:

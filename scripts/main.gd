@@ -347,10 +347,23 @@ func start_world(mode: String) -> void:
 
 func _build_hud(mode: String) -> void:
 	_clear(hud)
-	var card = _panel(hud, Rect2(28, 24, 335, 90), Color(0.03, 0.08, 0.1, 0.88))
-	_label(card, "O INVOCADO", Vector2(17, 10), 12, MINT, 300)
-	health_label = _label(card, "", Vector2(17, 30), 26, CREAM, 300)
-	status_label = _label(hud, "", Vector2(32, 125), 16, CREAM, 800)
+	# HUD com a aparência do popup de memória: a mesma moldura pixelada
+	# (DialogFrame) de _overlay/_memory_found — musgo no topo, raízes na
+	# base, lótus dourada e esporos — em vez do painel plano anterior.
+	# O cartão ficou mais alto (104 px) para a lótus não cobrir o título
+	# nem os losangos de vida.
+	var frame = DialogFrame.new()
+	frame.setup(Rect2(28, 24, 335, 104), DialogFrame.MOSS)
+	hud.add_child(frame)
+	var hud_title = _label(frame, "O INVOCADO", Vector2(17, 12), 12, MINT, 300)
+	hud_title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+	hud_title.add_theme_constant_override("shadow_offset_x", 1)
+	hud_title.add_theme_constant_override("shadow_offset_y", 2)
+	health_label = _label(frame, "", Vector2(17, 48), 26, CREAM, 300)
+	health_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+	health_label.add_theme_constant_override("shadow_offset_x", 1)
+	health_label.add_theme_constant_override("shadow_offset_y", 2)
+	status_label = _label(hud, "", Vector2(32, 138), 16, CREAM, 800)
 	var info = Chapters.data(chapter)
 	var region = info.trail_region if mode == "trail" else info.arena_region
 	var label = _label(hud, region, Vector2(850, 30), 16, CREAM, 400)
@@ -358,7 +371,7 @@ func _build_hud(mode: String) -> void:
 	region_label = label
 	label = _label(hud, info.trail_subtitle if mode == "trail" else info.arena_subtitle, Vector2(830, 57), 12, MINT, 420)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	notice_label = _label(hud, "", Vector2(230, 147), 17, CREAM, 820)
+	notice_label = _label(hud, "", Vector2(230, 162), 17, CREAM, 820)
 	notice_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	notice_label.add_theme_color_override("font_shadow_color", Color.BLACK)
 	notice_label.add_theme_constant_override("shadow_offset_x", 2)
@@ -380,11 +393,11 @@ func _build_hud(mode: String) -> void:
 		boss_bar.max_value = info.boss_hp
 		boss_bar.show_percentage = false
 		var fill = StyleBoxFlat.new()
-		fill.bg_color = Color("b5a7dc")
+		fill.bg_color = Color("fcca49")
 		fill.set_corner_radius_all(0)
 		boss_bar.add_theme_stylebox_override("fill", fill)
 		var back = StyleBoxFlat.new()
-		back.bg_color = Color("263340")
+		back.bg_color = Color("11303a")
 		back.set_corner_radius_all(0)
 		boss_bar.add_theme_stylebox_override("background", back)
 		hud.add_child(boss_bar)
