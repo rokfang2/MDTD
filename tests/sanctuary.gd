@@ -57,7 +57,9 @@ func _run() -> void:
 	check(Sanctuary.EXIT_X > Sanctuary.LOTUS_POS.x, "a saída do santuário fica à direita da lótus")
 	check(ResourceLoader.exists(Sanctuary.BACKDROP), "a imagem do santuário existe")
 	var backdrop = load(Sanctuary.BACKDROP) as Texture2D
-	check(backdrop.get_image().get_size() == Vector2i(1280, 720), "a imagem do santuário está em 1280x720")
+	# O fundo é reduzido uniformemente até caber em 1280x720, então só
+	# precisa cobrir a tela (a imagem enviada é 1672x941).
+	check(backdrop.get_image().get_size().x >= 1280 and backdrop.get_image().get_size().y >= 720, "a imagem do santuário cobre a tela")
 
 	# --- título do menu: dualidade planta e fungo ------------------------------
 	var menu = load("res://scenes/main_menu.tscn").instantiate()

@@ -14,7 +14,7 @@ const SLIDES = [
 	{"image": "res://assets/intro/intro_3_corrupcao.png", "text": "A praga se espalhou pela floresta, corrompendo os sentidos e devorando tudo o que encontrava."},
 	{"image": "res://assets/intro/intro_4_refugio.png", "text": "Na escuridão, um único ponto de luz dourada resistiu: um lótus, onde a fé ainda não tinha morrido."},
 	{"image": "res://assets/intro/intro_5_esperanca.png", "text": "Os que restaram se reuniram em prece, pedindo à planta ancestral um guerreiro para vingá-los."},
-	{"image": "res://assets/intro/intro_6_ritual.png", "text": "Das preces, ele nasceu. Do lótus, o druida ergueu-se, com uma só pétala e uma só promessa: vingança."},
+	{"image": "res://assets/intro/Ritual Dourado na Floresta Pixelada.png", "text": "Das preces, ele nasceu. Do lótus, o druida ergueu-se, com uma só pétala e uma só promessa: vingança."},
 ]
 const CHARS_PER_SECOND = 28.0
 const PAUSES = {",": 0.2, ".": 0.4, ";": 0.3, "!": 0.4, "?": 0.4}

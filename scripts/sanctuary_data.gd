@@ -16,7 +16,7 @@ const SPAWN = Vector2(640, 590)
 const LOTUS_POS = Vector2(640, 590)
 const EXIT_X = 1220.0
 const GROUND = Rect2(-50, 590, 1380, 200)
-const BACKDROP = "res://assets/textures/sanctuary.png"
+const BACKDROP = "res://assets/textures/Santuário Florestal em Luz Dourada.png"
 
 const NPCS = [
 	{"x": 180.0, "flip": false, "variant": 0, "line": "Quando sair daqui, siga para a direita. A luz lembra o caminho."},

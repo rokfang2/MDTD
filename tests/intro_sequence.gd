@@ -43,11 +43,13 @@ func _run() -> void:
 			images_ok = false
 		else:
 			var image = (load(Intro.SLIDES[i].image) as Texture2D).get_image()
-			if image.get_size() != Vector2i(1280, 720):
+			# O quadro é exibido num TextureRect 1280x720 com STRETCH_SCALE,
+			# então a imagem só precisa cobrir a tela (a do ritual é 1672x941).
+			if image.get_size().x < 1280 or image.get_size().y < 720:
 				images_ok = false
 			seen[image.get_pixel(640, 360).to_html() + image.get_pixel(200, 600).to_html()] = true
 	check(order_ok, "os textos seguem a ordem do roteiro")
-	check(images_ok and seen.size() == 6, "as 6 imagens existem em 1280x720 e são diferentes entre si")
+	check(images_ok and seen.size() == 6, "as 6 imagens existem, cobrem a tela e são diferentes entre si")
 
 	# --- Start abre a introdução ------------------------------------------
 	game = load("res://scenes/main.tscn").instantiate()

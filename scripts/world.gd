@@ -109,6 +109,10 @@ func _ready() -> void:
 		else:
 			var backdrop = Sprite2D.new()
 			backdrop.texture = backdrop_tex
+			# A imagem pode ser maior que a tela (ex.: 1672x941): reduz
+			# uniformemente até caber em 1280x720, mantendo o chão alinhado.
+			var fit = minf(1280.0 / backdrop_tex.get_width(), 720.0 / backdrop_tex.get_height())
+			backdrop.scale = Vector2.ONE * fit
 			backdrop.position = Vector2(640, 360)
 			backdrop.z_index = -5
 			backdrop.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
