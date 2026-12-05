@@ -70,6 +70,16 @@ func _run() -> void:
 		if dark < 40:
 			outline_ok = false
 	check(outline_ok, "as plantas têm contorno preto em volta, como o druida e os inimigos")
+	# Variedade de folhas: verde original, laranja e roxo geram sprites
+	# diferentes, e o santuário usa os três tons sem pintar todas iguais.
+	var green = PixelArt.plant_npc(0, 0)
+	var orange = PixelArt.plant_npc(0, 1)
+	var purple = PixelArt.plant_npc(0, 2)
+	check(green.get_image().get_data() != orange.get_image().get_data() and green.get_image().get_data() != purple.get_image().get_data(), "verde, laranja e roxo geram plantas diferentes")
+	var tints = {}
+	for npc in Sanctuary.NPCS:
+		tints[int(npc.get("tint", 0))] = true
+	check(tints.has(0) and tints.has(1) and tints.has(2), "o santuário tem plantas verdes, laranjas e roxas")
 	check(Sanctuary.SPAWN == Sanctuary.LOTUS_POS, "o druida nasce sobre a lótus dourada")
 	check(Sanctuary.EXIT_X > Sanctuary.LOTUS_POS.x, "a saída do santuário fica à direita da lótus")
 	check(ResourceLoader.exists(Sanctuary.BACKDROP), "a imagem do santuário existe")

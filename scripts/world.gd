@@ -135,7 +135,7 @@ func _ready() -> void:
 		lotus.z_index = 5
 		add_child(lotus)
 		for data in Sanctuary.NPCS:
-			var npc_tex = PixelArt.plant_npc(int(data["variant"]))
+			var npc_tex = PixelArt.plant_npc(int(data["variant"]), int(data.get("tint", 0)))
 			var npc = Sprite2D.new()
 			npc.texture = npc_tex
 			npc.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

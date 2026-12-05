@@ -11,6 +11,8 @@ extends RefCounted
 ## 1 = invocador robusto de juba de folhas — inspirados na referência Sadida
 ## do usuário, com desenho próprio. Os da esquerda olham para a direita e os
 ## da direita olham para a esquerda, todos para a lótus do centro.
+## Cor das folhas (tint): 0 = verde original, 1 = laranja, 2 = roxo — só
+## algumas plantas variam, para ter mais variedade no santuário.
 
 const SPAWN = Vector2(640, 590)
 const LOTUS_POS = Vector2(640, 590)
@@ -23,9 +25,9 @@ const BACKDROP = "res://assets/textures/Ruínas Místicas na Floresta Púrpura.p
 const BACKDROP_LIFT = 40.0
 
 const NPCS = [
-	{"x": 180.0, "flip": false, "variant": 0, "line": "Quando sair daqui, siga para a direita. A luz lembra o caminho."},
-	{"x": 300.0, "flip": true, "variant": 1, "line": "A luz não nos deixou. Ela só estava esperando você nascer."},
-	{"x": 450.0, "flip": false, "variant": 0, "line": "Oramos tanto que a lótus abriu os olhos."},
-	{"x": 840.0, "flip": false, "variant": 1, "line": "Leve uma pétala. É pouco, mas é tudo o que nos resta."},
-	{"x": 1010.0, "flip": true, "variant": 0, "line": "Lá fora, a floresta já não reconhece os próprios filhos."},
+	{"x": 180.0, "flip": false, "variant": 0, "tint": 0, "line": "Quando sair daqui, siga para a direita. A luz lembra o caminho."},
+	{"x": 300.0, "flip": true, "variant": 1, "tint": 1, "line": "A luz não nos deixou. Ela só estava esperando você nascer."},
+	{"x": 450.0, "flip": false, "variant": 0, "tint": 2, "line": "Oramos tanto que a lótus abriu os olhos."},
+	{"x": 840.0, "flip": false, "variant": 1, "tint": 0, "line": "Leve uma pétala. É pouco, mas é tudo o que nos resta."},
+	{"x": 1010.0, "flip": true, "variant": 0, "tint": 1, "line": "Lá fora, a floresta já não reconhece os próprios filhos."},
 ]

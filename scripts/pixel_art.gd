@@ -180,9 +180,10 @@ static func prayer(frame: int = 0) -> Texture2D:
 # 0 = a de cabelo comprido com flor branca; 1 = o robusto de juba de folhas.
 const NPC_FILES = ["res://assets/textures/npc_planta_fem.png", "res://assets/textures/npc_planta_masc.png"]
 
-static func plant_npc(variant: int) -> Texture2D:
+static func plant_npc(variant: int, tint: int = 0) -> Texture2D:
 	variant = posmod(variant, NPC_FILES.size())
-	var key = "plant_npc_%d" % variant
+	tint = posmod(tint, 3)
+	var key = "plant_npc_%d_%d" % [variant, tint]
 	if cache.has(key):
 		return cache[key]
 	var loaded = load(NPC_FILES[variant]) as Texture2D
@@ -193,8 +194,24 @@ static func plant_npc(variant: int) -> Texture2D:
 		return prayer(0)
 	var pixels = loaded.get_image()
 	_clean_alpha(pixels)
+	_tint_leaves(pixels, tint)
 	pixels = _outline(pixels)
 	return _remember(key, pixels)
+
+# Variedade de folhas no santuário, como na história: 0 = verde original,
+# 1 = folhas alaranjadas, 2 = folhas roxas. Só os pixels verdes e saturados
+# mudam de matiz; pele marrom, flor branca e contorno preto ficam iguais.
+static func _tint_leaves(pixels: Image, tint: int) -> void:
+	if tint == 0:
+		return
+	var target_hue = 0.08 if tint == 1 else 0.78
+	for y in range(pixels.get_height()):
+		for x in range(pixels.get_width()):
+			var c = pixels.get_pixel(x, y)
+			if c.a < 0.5:
+				continue
+			if c.g > c.r and c.g > c.b and c.s > 0.3:
+				pixels.set_pixel(x, y, Color.from_hsv(target_hue, c.s, c.v, c.a))
 
 # Contorno de 1 px nativo ao redor da silhueta, como o do druida e dos
 # inimigos: a imagem ganha 1 px de margem em cada lado e os pixels
