@@ -7,6 +7,7 @@ extends RefCounted
 const LIST = {
 	1: {
 		"world": "res://scripts/world.gd",
+		"level": "res://scripts/level_data.gd",
 		"title": "Parte 1 · Reino Verdejante",
 		"start": Vector2(130, 490),
 		"trail_region": "REINO VERDEJANTE",
@@ -23,9 +24,13 @@ const LIST = {
 		"victory_footer": "FIM DA PRIMEIRA FATIA JOGÁVEL  ·  1 de 5 confrontos",
 		"victory_sound": "bencao_calendula",
 		"retry_label": "Testar a Calêndula · repetir luta",
+		# Travessia (scripts/chapter_transition.gd): fala ao deixar a fase.
+		"leaving_line": "A Calêndula desperta o tato. A gema laranja pulsa no amuleto, e as raízes abrem caminho para a superfície.",
+		"travel_music": "flor",
 	},
 	3: {
 		"world": "res://scripts/parte3/world_campos.gd",
+		"level": "res://scripts/parte3/level_campos.gd",
 		"title": "Parte 3 · Campos de Cultivo",
 		"start": Vector2(130, 490),
 		"trail_region": "CELEIRO EM RUÍNAS",
@@ -42,6 +47,13 @@ const LIST = {
 		"victory_footer": "PARTE 3 CONCLUÍDA  ·  3 de 5 confrontos",
 		"victory_sound": "bencao_lavanda",
 		"retry_label": "Testar a Lavanda · repetir luta",
+		"leaving_line": "A Lavanda abre os ouvidos. O canto falso do campo se cala atrás do druida.",
+		# Falas ao chegar (depois das regiões cobertas de névoa no caminho).
+		"arrival_lines": [
+			"Ao entardecer, a estrada desce para os campos do reino. O centeio está alto demais, e escuro na ponta.",
+			"De longe vem um canto. Ele parece vir da esquerda... ou da direita. Nem todo som diz a verdade.",
+		],
+		"travel_music": "campos",
 	},
 }
 

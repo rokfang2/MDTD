@@ -4,7 +4,7 @@ Terceiro confronto do GDD v2. É o chefe da **audição**: a música mente antes
 
 Referência temática: o *Claviceps purpurea* (esporão-do-centeio). O fungo cresce no lugar da semente; pão feito com grão contaminado causou surtos de ergotismo, com alucinações e "danças". As memórias contam essa história sem nomear a doença.
 
-Como jogar direto: `godot --path . -- --parte3` (trilha) ou `-- --parte3-arena` (chefe). No jogo normal, a tela de vitória da parte 1 tem o botão **Seguir · Parte 3**.
+Como jogar direto: `godot --path . -- --parte3` (trilha) ou `-- --parte3-arena` (chefe). No jogo normal, a tela de vitória da parte 1 tem o botão **Seguir viagem**, que abre a travessia até a parte 3.
 
 ## Arquivos
 
@@ -15,7 +15,9 @@ Como jogar direto: `godot --path . -- --parte3` (trilha) ou `-- --parte3-arena` 
 | `scripts/parte3/world_campos.gd` | Mundo da fase. Estende `world.gd` e acrescenta coristas, chuva, memórias como objeto e os golpes do chefe |
 | `scripts/parte3/boss_claviceps.gd` | O chefe, com o mesmo contrato de sinais de `boss.gd` |
 | `scripts/parte3/claviceps_art.gd` | Pixel art em grade nativa do estilo A (chefe, 6 poses de colapso, 6 objetos de memória). **Gerado** por `tools/art_gen/parte3_art.py` |
-| `scripts/parte3/campos_backdrop.gd` | Fundo de fim de tarde com colinas de centeio e o moinho parado |
+| `scripts/parte3/campos_backdrop.gd` | Fundo de fim de tarde com colinas, o moinho parado e silhuetas por região |
+| `scripts/parte3/campos_props.gd` | Chão por região e plataformas tipadas (arte gerada), plataformas móveis e tábuas podres |
+| `scripts/chapter_transition.gd` | Travessia entre fases (mapa do reino, trajeto e falas) |
 | `tools/audio_gen/compose_parte3.py`, `parte3_sfx.py` | Geradores das trilhas, efeitos, ambientes e loops da fase |
 | `tests/parte3_campos.gd` | Suíte headless (está no `tools/check_project.py`) |
 
@@ -23,38 +25,69 @@ O que mudou nos arquivos compartilhados: só ganchos aditivos. `world.gd` passou
 
 ## Trilha (8 688 px, 4 regiões)
 
-As alturas seguem as regras da fase 1: galhos a cada 76 px e degraus de chão de até 72 px. Tudo pode ser percorrido nos dois sentidos.
+As alturas seguem as regras da fase 1: degraus de plataforma de até 76 px e degraus de chão de até 72 px. Tudo pode ser percorrido nos dois sentidos; o alcance foi conferido por script.
 
-| Região | x | Música / ambiente / passo / eco | O que ensina |
-|---|---|---|---|
-| Celeiro em Ruínas | 0–2172 | campos / campo / palha / celeiro | Movimento e inimigos conhecidos; primeira memória |
-| Campo de Centeio | 2172–4344 | campos / campo / palha / campo | **Chuva de esporão** (marca lilás no chão + aviso verdadeiro) e os primeiros **coristas** |
-| Moinho Silencioso | 4344–6516 | campos / moinho / terra / moinho; no poço (y ≥ 560): palha / celeiro | Subida até as pás do moinho; corista no caminho |
-| Eira do Coro | 6516–8688 | campos / campo / palha / eira | Chuva mais rápida e coristas juntos, antes da passagem para a arena |
+O chão e as plataformas têm **arte própria por região**, em `scripts/parte3/campos_props.gd`, gerada em grade nativa ×4. O desenho de raízes da floresta fica oculto nesta fase.
+
+| Região | x | Chão | Desnível com função | Música / ambiente / passo / eco |
+|---|---|---|---|---|
+| Celeiro em Ruínas | 0–2172 | assoalho de tábuas e palha | poço de debulha com o 1º foco de luz, cruzado por tábuas podres | campos / campo / palha / celeiro |
+| Campo de Centeio | 2172–4344 | restolho e terra arada | vala de irrigação (água) com a espiga | campos / campo / palha / campo |
+| Moinho Silencioso | 4344–6516 | pedras | poço do moinho com o saco, cruzado por tábuas podres | campos / moinho / terra / moinho; no poço: palha / celeiro |
+| Eira do Coro | 6516–8688 | barro batido e lajes | eira de pedra elevada com o 4º foco de luz | campos / campo / palha / eira |
+
+O fundo também muda por região: celeiros, palheiros e cercas, casas, e as estacas de debulha com fitas e a árvore seca.
+
+### Plataformas: cada uma tem um tipo e uma função
+
+| Tipo | Onde | Para quê |
+|---|---|---|
+| Fardos + viga do palheiro | Celeiro | Rota alta sobre o batedor até a memória do espantalho |
+| Tábuas podres (×3) | Poço de debulha | Cruzar pelo alto. Cedem 0,55 s depois de pisadas e voltam em 3 s |
+| Carroça | Pátio do celeiro | Abrigo: o cuspe do cuspidor passa por baixo |
+| Cerca + passarela | Campo | Abrigo da chuva e rota sobre o corista |
+| **Carroça de feno no cabo** (móvel) | Sobre a vala | Atravessar a vala sem descer até a lama |
+| Torre do sino (zigue-zague) | Campo | Subir acima da chuva até a memória do sino |
+| Abrigo de palha | Monte, eira (×2) | A chuva não passa |
+| Andaime + **elevador de grãos** (móvel) | Moinho | O elevador é o único caminho até o topo, onde estão as pás (memória) |
+| Tábuas podres (×3) | Poço do moinho | Cruzar pelo alto; quem cai encontra o saco de sementes |
+| Fardo + forno | Eira | Subir ao forno, onde está o pão (memória) |
 
 **Coristas** são cuspidores com coroa de esporão. O aviso deles toca centrado no bus Telegraph, com o clímax no golpe, e um **eco do coro** canta do lado espelhado em relação ao druida (a pelo menos 200 px), no mesmo instante. O brilho sobre o corista nunca mente. Na primeira vez aparece o aviso "O CORO MENTE · o eco vem do lado errado; confie no brilho".
 
 **Chuva de esporão:**
-- Nos campos marcados, a cada 2,4–2,8 s caem 3 ou 4 grãos, e um deles sempre cai sobre o druida.
-- Cada grão para na **primeira superfície**, então ficar sob um galho protege.
+- Nos dois campos marcados, a cada 2,4–2,8 s caem 3 ou 4 grãos, e um deles sempre cai sobre o druida.
+- Cada grão para na **primeira superfície**, então quem está embaixo de passarelas e abrigos fica protegido.
 - O aviso `tell_chuva` é verdadeiro e chega ao clímax quando o grão toca a marca, 0,9 s depois.
+
+Ao entrar numa região, o nome dela aparece no centro da tela.
 
 ### Focos de luz (ata 2.2)
 
-Os quatro focos ficam em (1490, 490), (4100, 470), (5900, 506) e (7250, 450). Orar salva; a lótus nunca move o druida.
+Os quatro focos ficam em (1380, 522), (3950, 490), (5950, 450) e (7250, 450), todos em lugares calmos. Orar salva; a lótus nunca move o druida.
 
 ### Memórias (ata 2.3: objeto + texto + sinal sonoro, sem brilho)
 
 Cada memória é um objeto desenhado no cenário. De perto (até 160 px) aparecem três pontinhos que sobem e descem: é o sinal de interação, sem brilho extra.
 
-| id | Objeto | Onde | Som | Texto (título) |
-|---|---|---|---|---|
-| c3_espantalho | espantalho | (980, 450) | memoria_palha | Espantalho de palha |
-| c3_espiga | espiga escura | (3250, 546) | memoria_palha | Espiga escura |
-| c3_sino | sino do campo | (3150, 278), passarela alta | memoria_sino | O sino do campo |
-| c3_moinho | pás do moinho | (5310, 202), topo do moinho | memoria_madeira | Pás do moinho |
-| c3_saco | saco de sementes | (5340, 578), poço do moinho | memoria_palha | Saco de sementes |
-| c3_pao | pão compartilhado | (7500, 450) | memoria_sussurro | Pão compartilhado |
+| id | Objeto | Onde | Som |
+|---|---|---|---|
+| c3_espantalho | espantalho | (1080, 300), palheiro | memoria_palha |
+| c3_espiga | espiga escura | (2850, 578), vala | memoria_palha |
+| c3_sino | sino do campo | (3250, 202), topo da torre | memoria_sino |
+| c3_moinho | pás do moinho | (5780, 202), topo do moinho (elevador) | memoria_madeira |
+| c3_saco | saco de sementes | (5100, 578), poço do moinho | memoria_palha |
+| c3_pao | pão compartilhado | (7735, 380), forno | memoria_sussurro |
+
+## Travessia entre fases
+
+A vitória numa fase leva à **travessia** (`scripts/chapter_transition.gd`), e não direto à próxima fase:
+- **Mapa:** o mapa do reino em pixel art mostra as cinco regiões do GDD, e o druida anda pela estrada.
+- **Falas:** no estilo da introdução. A fala de saída vem da fase anterior (`leaving_line`) e as de chegada da próxima (`arrival_lines`).
+- **Regiões seladas:** uma região que ainda não está em `Chapters.ORDER` (hoje, a Floresta Distorcida da parte 2) aparece coberta de névoa. A estrada contorna essa região, com uma fala explicando.
+- **Fim:** o título da fase aparece no fim. Esc pula.
+
+Quando a parte 2 entrar em `ORDER`, a travessia 1 → 2 passa a levar o druida até a floresta, sem mudar este código.
 
 ## Chefe: Claviceps (200 de vida, fase II em 100)
 

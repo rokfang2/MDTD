@@ -48,6 +48,7 @@ func _run() -> void:
 	root.add_child(game)
 	await frames(3)
 	check(Chapters.next_after(1) == 3 and Chapters.ORDER.has(3), "capítulos: a parte 3 vem depois da 1 (a 2 entra entre elas)")
+	await _check_travel()
 	await _check_trail()
 	await _check_arena()
 	game.show_menu()
@@ -83,6 +84,12 @@ func _check_level() -> void:
 	for at in LevelCampos.LOTUSES:
 		lotus_ok = lotus_ok and _on_surface(at)
 	check(LevelCampos.LOTUSES.size() == 4 and lotus_ok, "quatro focos de luz para orar, todos sobre o chão")
+	var calm = true
+	for at in LevelCampos.LOTUSES:
+		for data in LevelCampos.ENEMIES:
+			if data[2] != "fly" and absf(data[1] - at.y) < 2 and absf(data[0] - at.x) < 420 and _same_floor(data[0], at.x, at.y):
+				calm = false
+	check(calm, "nenhum inimigo de chão perto de um foco de luz (orar em paz)")
 	var coristas = 0
 	for data in LevelCampos.ENEMIES:
 		if data.size() > 3 and data[3] == "corista":
@@ -90,11 +97,31 @@ func _check_level() -> void:
 	check(coristas >= 4, "coristas espalhados para ensinar o som mentiroso")
 	check(LevelCampos.PORTAL_X < LevelCampos.WIDTH and _on_surface(Vector2(LevelCampos.PORTAL_X, LevelCampos.PORTAL_Y)), "passagem para a eira sobre o chão")
 
+func _same_floor(x0: float, x1: float, y: float) -> bool:
+	for rect in LevelCampos.ground():
+		if absf(rect.position.y - y) < 2 and x0 >= rect.position.x and x0 < rect.end.x and x1 >= rect.position.x and x1 < rect.end.x:
+			return true
+	return false
+
 func _on_surface(at: Vector2) -> bool:
 	for rect in LevelCampos.ground() + LevelCampos.branches():
 		if at.x >= rect.position.x and at.x <= rect.end.x and absf(rect.position.y - at.y) < 2:
 			return true
 	return false
+
+func _check_travel() -> void:
+	game.chapter = 1
+	game.start_travel(3)
+	await frames(5)
+	check(game.state == "travel" and is_instance_valid(game.travel) and game.chapter == 3, "vitória da parte 1 leva à travessia, não direto à fase")
+	var sealed_line = false
+	for line in game.travel.lines:
+		sealed_line = sealed_line or "névoa" in line
+	check(sealed_line and game.travel.path.size() == 3, "a travessia contorna a região da parte 2, ainda coberta de névoa")
+	check(game.travel.path_point(0.0) == game.travel.NODES[1]["pos"] and game.travel.path_point(1.0) == game.travel.NODES[3]["pos"], "trajeto vai das Raízes aos Campos")
+	game.travel.skip()
+	await frames(40)
+	check(game.state == "playing" and game.world != null and game.world.Level == LevelCampos and not is_instance_valid(game.travel), "fim da travessia começa a parte 3")
 
 func _check_trail() -> void:
 	game.chapter = 3
@@ -132,7 +159,7 @@ func _check_trail() -> void:
 	# Chuva de esporão: marcas na primeira superfície e grão que chega no fim do aviso.
 	world.enemies.clear()
 	keep_alive(world)
-	world.player.position = Vector2(3000, 278)
+	world.player.position = Vector2(3250, 202)
 	world.player.velocity = Vector2.ZERO
 	var rained = await until(func(): return not world.rain_marks.is_empty(), 240)
 	check(rained and audio.heard("telegraph:tell_chuva"), "campo de chuva marca o chão e avisa com som verdadeiro")
@@ -148,6 +175,35 @@ func _check_trail() -> void:
 	world.player.invulnerable = 0
 	await frames(70)
 	check(world.player.hp < hp_before, "grão de esporão fere quem fica na marca")
+	# Plataformas com função: tábua podre cede e volta; elevador de grãos sobe e desce.
+	world.rain_marks.clear()
+	world.grains.clear()
+	keep_alive(world)
+	var plank = world.planks[0]
+	world.player.position = Vector2(plank.rect.get_center().x, plank.rect.position.y - 2)
+	world.player.velocity = Vector2.ZERO
+	await until(func(): return plank.state != "solid", 40)
+	check(plank.state == "cracking", "tábua podre range ao ser pisada")
+	await frames(55)
+	check(plank.state == "broken" and world.player.position.y > plank.rect.position.y + 30, "tábua cede e o druida cai no poço")
+	await frames(200)
+	check(plank.state == "solid", "tábua volta depois de alguns segundos")
+	var lift = null
+	for mover in world.movers:
+		if mover.kind == "elevador":
+			lift = mover
+	var low = INF
+	var high = -INF
+	for i in range(320):
+		await frames(1)
+		low = minf(low, lift.body.position.y)
+		high = maxf(high, lift.body.position.y)
+	check(high - low > 140, "elevador de grãos percorre o caminho até o topo do moinho")
+	check(world.has_node("CamposProps"), "chão e plataformas com arte própria da fase")
+	var kinds = {}
+	for prop in LevelCampos.PROPS:
+		kinds[prop.kind] = true
+	check(kinds.size() >= 8, "plataformas de vários tipos (fardo, viga, cerca, torre, abrigo, forno...)")
 	# Memória: objeto no cenário, texto e sinal sonoro.
 	var memory = LevelCampos.MEMORIES[0]
 	world.player.position = memory.pos

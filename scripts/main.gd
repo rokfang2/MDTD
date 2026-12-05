@@ -6,6 +6,7 @@ const AudioDirector = preload("res://scripts/audio_director.gd")
 const AudioCues = preload("res://scripts/audio_cues.gd")
 const OriginalMenu = preload("res://scenes/main_menu.tscn")
 const Intro = preload("res://scripts/intro.gd")
+const ChapterTransition = preload("res://scripts/chapter_transition.gd")
 const DialogFrame = preload("res://scripts/dialog_frame.gd")
 const SAVE_PATH = "user://progress.json"
 const CREAM = Color("f4e8ca")
@@ -41,6 +42,7 @@ var persist_progress = true
 var region_label: Label
 var menu_scene
 var intro
+var travel
 
 func _ready() -> void:
 	get_tree().auto_accept_quit = false
@@ -194,6 +196,7 @@ func show_menu() -> void:
 	_clear(hud)
 	_remove_menu()
 	_remove_intro()
+	_remove_travel()
 	menu_scene = OriginalMenu.instantiate()
 	menu_scene.start_requested.connect(start_intro)
 	menu_scene.continue_requested.connect(continue_game)
@@ -252,6 +255,39 @@ func new_game() -> void:
 	audio.play("lotus_renascimento")
 	show_notice(Chapters.data(chapter).intro_notice, 5)
 
+## Travessia até o próximo capítulo: mapa do reino com o trajeto e falas; depois começa a fase.
+func start_travel(id: int) -> void:
+	var leaving = chapter
+	chapter = id
+	checkpoint = Chapters.data(id).start
+	_write_save()
+	if world != null and is_instance_valid(world):
+		remove_child(world)
+		world.queue_free()
+		world = null
+	_clear(ui)
+	_clear(hud)
+	state = "travel"
+	audio.set_focus("")
+	audio.stop_speech()
+	audio.set_music(String(Chapters.data(id).get("travel_music", "flor")), 1.5)
+	audio.set_ambience("", 1.5)
+	_remove_travel()
+	travel = ChapterTransition.new()
+	travel.setup(leaving, id)
+	travel.finished.connect(_travel_finished.bind(id))
+	add_child(travel)
+
+func _travel_finished(id: int) -> void:
+	_remove_travel()
+	start_chapter(id)
+
+func _remove_travel() -> void:
+	if is_instance_valid(travel):
+		remove_child(travel)
+		travel.queue_free()
+	travel = null
+
 ## Começa um capítulo do início (ex.: da tela de vitória da parte 1 para a parte 3) e salva.
 func start_chapter(id: int) -> void:
 	chapter = id
@@ -270,6 +306,14 @@ func continue_game() -> void:
 	# Saves antigos não têm capítulo: são da parte 1.
 	var saved_chapter = int(save_data.get("chapter", 1))
 	chapter = saved_chapter if Chapters.has(saved_chapter) else 1
+	# Parte 3+: um ponto salvo que não é mais um foco de luz (layout mudou) vai para o mais próximo.
+	var lotuses: Array = load(Chapters.data(chapter).level).LOTUSES
+	if chapter != 1 and checkpoint.distance_to(Chapters.data(chapter).start) > 1.0 and not lotuses.has(checkpoint):
+		var nearest = lotuses[0]
+		for at in lotuses:
+			if at.distance_to(checkpoint) < nearest.distance_to(checkpoint):
+				nearest = at
+		checkpoint = nearest
 	start_world("trail")
 	audio.play("lotus_renascimento")
 
@@ -472,7 +516,7 @@ func _victory() -> void:
 	var next = Chapters.next_after(chapter)
 	if next != 0:
 		# A próxima fase pronta (a parte 2 entra aqui quando estiver em ORDER).
-		_button(ui, "Seguir · " + Chapters.data(next).title, Vector2(347, 460), func(): start_chapter(next), true, 390).grab_focus()
+		_button(ui, "Seguir viagem · " + Chapters.data(next).title, Vector2(347, 460), func(): start_travel(next), true, 390).grab_focus()
 		_button(ui, "Repetir luta", Vector2(753, 460), func(): start_world("arena"), false, 150)
 		_button(ui, "Menu", Vector2(753, 512), show_menu, false, 150)
 	else:

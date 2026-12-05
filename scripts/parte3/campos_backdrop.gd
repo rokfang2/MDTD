@@ -35,6 +35,7 @@ func _draw() -> void:
 	_mill(cx)
 	_hills(cx, 0.35, 420.0, 44.0, HILL_MID, 0.007)
 	_hills(cx, 0.6, 480.0, 30.0, HILL_NEAR, 0.011)
+	_landmarks(cx)
 	# Pólen e esporão flutuando.
 	for i in range(28):
 		var x = fposmod(i * 211.0 + clock * (6 + i % 5) - cx * 0.6, 1400.0) + left
@@ -65,3 +66,67 @@ func _mill(cx: float) -> void:
 		for r in range(1, 9):
 			var p = at + Vector2(0, -14) + Vector2(cos(angle), sin(angle)) * r * 8
 			draw_rect(Rect2(p.snapped(Vector2(4, 4)), Vector2(8, 4)), tone)
+
+# Silhuetas por região (paralaxe 0,5): cada trecho tem um horizonte próprio.
+const LANDMARKS = [
+	[300.0, "celeiro"], [1250.0, "celeiro_ruina"], [1900.0, "palheiros"],
+	[2700.0, "palheiros"], [3300.0, "cerca"], [4000.0, "palheiros"],
+	[4800.0, "casa"], [6300.0, "casa"],
+	[6900.0, "estacas"], [7600.0, "arvore"], [8300.0, "estacas"],
+]
+
+func _landmarks(cx: float) -> void:
+	if mode != "trail":
+		_estacas(Vector2(cx - 420, 470), Color("4a2e3c"))
+		_estacas(Vector2(cx + 360, 470), Color("4a2e3c"))
+		return
+	var tone = Color("4a2e3c")
+	for item in LANDMARKS:
+		var x = item[0] + (cx - item[0]) * 0.5
+		if absf(x - cx) > 900:
+			continue
+		var at = Vector2(x, 476).snapped(Vector2(4, 4))
+		match item[1]:
+			"celeiro", "celeiro_ruina":
+				var ruin = item[1] == "celeiro_ruina"
+				draw_rect(Rect2(at + Vector2(-90, -110), Vector2(180, 110)), tone)
+				for i in range(12):
+					var w = 200 - i * 16
+					if ruin and i > 7:
+						continue
+					draw_rect(Rect2(at + Vector2(-w * 0.5, -110 - i * 8), Vector2(w, 8)), tone)
+				draw_rect(Rect2(at + Vector2(-20, -56), Vector2(40, 56)), tone.darkened(0.3))
+				if ruin:
+					draw_rect(Rect2(at + Vector2(20, -150), Vector2(24, 40)), SKY[3])
+			"palheiros":
+				for k in range(3):
+					var p = at + Vector2(k * 70 - 70, 0)
+					for i in range(6):
+						var w = 56 - i * 8
+						draw_rect(Rect2(p + Vector2(-w * 0.5, -8 - i * 8), Vector2(w, 8)), tone.lightened(0.05))
+			"cerca":
+				for k in range(10):
+					draw_rect(Rect2(at + Vector2(-200 + k * 40, -36), Vector2(8, 36)), tone)
+				draw_rect(Rect2(at + Vector2(-200, -28), Vector2(368, 6)), tone)
+			"casa":
+				draw_rect(Rect2(at + Vector2(-60, -60), Vector2(120, 60)), tone)
+				for i in range(8):
+					draw_rect(Rect2(at + Vector2(-70 + i * 9, -68 - i * 8), Vector2(140 - i * 18, 8)), tone)
+				draw_rect(Rect2(at + Vector2(-12, -40), Vector2(16, 16)), Color("e8a85a"))
+			"estacas":
+				_estacas(at, tone)
+			"arvore":
+				draw_rect(Rect2(at + Vector2(-8, -140), Vector2(16, 140)), tone)
+				for i in range(5):
+					var y = -60 - i * 18
+					var side = 1 if i % 2 else -1
+					for k in range(6):
+						draw_rect(Rect2(at + Vector2(side * (8 + k * 8), y - k * 4), Vector2(8, 4)), tone)
+
+## Estacas de debulha com fitas (a eira onde o coro canta).
+func _estacas(at: Vector2, tone: Color) -> void:
+	for k in range(4):
+		var p = at + Vector2(k * 56 - 84, 0)
+		draw_rect(Rect2(p + Vector2(-4, -96), Vector2(8, 96)), tone)
+		var flutter = roundf(sin(clock * 2.0 + k) * 2) * 4
+		draw_rect(Rect2(p + Vector2(4, -92 + flutter), Vector2(16, 6)), Color("8a4a6a"))

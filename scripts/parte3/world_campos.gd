@@ -11,6 +11,9 @@ const LevelCampos = preload("res://scripts/parte3/level_campos.gd")
 const Claviceps = preload("res://scripts/parte3/boss_claviceps.gd")
 const ClavicepsArt = preload("res://scripts/parte3/claviceps_art.gd")
 const Backdrop = preload("res://scripts/parte3/campos_backdrop.gd")
+const Props = preload("res://scripts/parte3/campos_props.gd")
+const PLANK_HOLD = 0.55      # tábua podre cede depois de pisada por este tempo
+const PLANK_RETURN = 3.0
 
 const LILAC = Color("d79be0")
 const ERGOT = Color("3b1f4f")
@@ -27,6 +30,9 @@ var sweeps: Array = []       # foice rasteira
 var rain_marks: Array = []   # marcas lilás da trilha: {x, y, time}
 var rain_timers: Array = []
 var tell_log: Array = []     # avisos: cue, posição do Telegraph (null = centrado), eco falso e posição real
+var movers: Array = []       # plataformas móveis: {rect, kind, offset, period, pause, body, time}
+var planks: Array = []       # tábuas podres: {rect, body, shape, state, timer}
+var region_index = -1
 var corista_taught = false
 var calm_playing = false
 
@@ -54,16 +60,106 @@ func _ready() -> void:
 	backdrop.width = Level.WIDTH if mode == "trail" else 1280.0
 	backdrop.z_index = -6
 	add_child(backdrop)
-	# O solo do reino ganha o dourado do campo ao entardecer.
+	# Chão e plataformas próprios da fase substituem o desenho de raízes da floresta.
 	for child in get_children():
 		if child.get_script() == preload("res://scripts/terrain.gd"):
-			child.modulate = Color("f3d9a6")
+			child.visible = false
+	var props = Props.new()
+	props.name = "CamposProps"
+	props.mode = mode
+	props.level = Level
+	props.world = self
+	props.z_index = -4
+	add_child(props)
+	if mode == "trail":
+		_build_platforms()
 	for i in range(Level.RAIN_FIELDS.size()):
 		rain_timers.append(1.2)
+
+func _build_platforms() -> void:
+	for data in Level.MOVERS:
+		var body = AnimatableBody2D.new()
+		body.sync_to_physics = true
+		body.collision_layer = 4
+		body.collision_mask = 0
+		var shape = CollisionShape2D.new()
+		var box = RectangleShape2D.new()
+		box.size = data.rect.size
+		shape.shape = box
+		shape.one_way_collision = true
+		shape.one_way_collision_margin = 5
+		body.add_child(shape)
+		body.position = data.rect.get_center()
+		add_child(body)
+		movers.append({"rect": data.rect, "kind": data.kind, "offset": data.offset, "period": data.period, "pause": data.pause, "body": body, "time": 0.0})
+	for rect in Level.PLANKS:
+		var body = StaticBody2D.new()
+		body.collision_layer = 4
+		var shape = CollisionShape2D.new()
+		var box = RectangleShape2D.new()
+		box.size = rect.size
+		shape.shape = box
+		shape.one_way_collision = true
+		shape.one_way_collision_margin = 5
+		body.add_child(shape)
+		body.position = rect.get_center()
+		add_child(body)
+		planks.append({"rect": rect, "body": body, "shape": shape, "state": "solid", "timer": 0.0})
+
+## Vai e volta com pausa nas pontas (curva suave), em fase com o relógio da fase.
+static func mover_progress(time: float, period: float, pause: float) -> float:
+	var half = period * 0.5
+	var t = fposmod(time, period)
+	var leg = clampf((fmod(t, half) - pause * 0.5) / maxf(0.01, half - pause), 0, 1)
+	var eased = leg * leg * (3 - 2 * leg)
+	return eased if t < half else 1.0 - eased
+
+func _tick_platforms(dt: float) -> void:
+	for mover in movers:
+		mover.time += dt
+		var progress = mover_progress(mover.time, mover.period, mover.pause)
+		mover.body.position = mover.rect.get_center() + mover.offset * progress
+	for plank in planks:
+		match plank.state:
+			"solid":
+				if _standing_on(plank.rect):
+					plank.state = "cracking"
+					plank.timer = PLANK_HOLD
+					sound.emit("colapso_estalo")
+			"cracking":
+				plank.timer -= dt
+				if plank.timer <= 0:
+					plank.state = "broken"
+					plank.timer = PLANK_RETURN
+					plank.shape.set_deferred("disabled", true)
+					burst(plank.rect.get_center(), Color("9a7a58"), 8)
+			"broken":
+				plank.timer -= dt
+				# Só volta se o druida não estiver ocupando o lugar da tábua.
+				if plank.timer <= 0 and not plank.rect.grow(24).has_point(player.position):
+					plank.state = "solid"
+					plank.shape.set_deferred("disabled", false)
+
+func _standing_on(rect: Rect2) -> bool:
+	return player.is_on_floor() and player.position.x >= rect.position.x and player.position.x <= rect.end.x and absf(player.position.y - rect.position.y) < 6
+
+func _physics_process(dt: float) -> void:
+	super._physics_process(dt)
+	if mode == "trail" and not map_open:
+		_tick_platforms(dt)
 
 # ------------------------------------------------------------------ trilha
 func _tick_trail(dt: float) -> void:
 	super._tick_trail(dt)
+	# Nome da região ao entrar nela: cada trecho tem cara e função próprias.
+	var index = 0
+	for i in range(Level.REGIONS.size()):
+		if player.position.x >= float(Level.REGIONS[i]["start"]):
+			index = i
+	if index != region_index:
+		if region_index >= 0:
+			toast.emit("—  " + String(Level.REGIONS[index]["name"]).to_upper() + "  —")
+		region_index = index
 	_tick_rain(dt)
 	_tick_grains(dt)
 
@@ -355,7 +451,11 @@ func _draw_rye() -> void:
 	var right = left + 1360
 	var rects: Array = []
 	if mode == "trail":
-		rects.assign(platforms)
+		# Centeio só na lavoura e na eira (o celeiro tem assoalho; o moinho, pedras).
+		for rect in platforms:
+			var x = rect.position.x + 1
+			if (x >= 2172 and x < 4344) or x >= 6516:
+				rects.append(rect)
 	else:
 		rects.append(Rect2(0, 590, 1280, 200))
 	for rect in rects:

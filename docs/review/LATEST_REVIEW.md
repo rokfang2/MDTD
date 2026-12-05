@@ -1,3 +1,30 @@
+# Parte 3 · rodada 2 (2026-12-04): áudio ausente, plataformas e travessia
+
+Pedido do usuário depois de testar:
+- áudio ausente;
+- plataformas iguais e sem sentido;
+- transição 1 → 3 ruim;
+- pouco dinamismo de posição e textura.
+
+O que mudou:
+- **Áudio ausente:** os 27 áudios novos não tinham `.import`. Gerei os `.import` no mesmo formato do repo (`dest` com o md5 do caminho, conferido contra um arquivo existente). O Godot completa o import ao abrir o projeto ou pelo `jogar.cmd`.
+- **Fase redesenhada:**
+  - chão próprio por região e plataformas tipadas, com função anotada em `level_campos.gd`;
+  - 6 tábuas podres e 2 plataformas móveis (carroça no cabo e elevador de grãos);
+  - desníveis com função (poço de debulha, vala, poço do moinho);
+  - silhuetas de fundo por região e nome da região ao entrar.
+- **Travessia:** mapa do reino com trajeto animado, região da parte 2 em névoa, falas e título da fase.
+- **Verificação estática:**
+  - gdparse em tudo;
+  - script de alcance: todas as plataformas são alcançáveis, e memórias, focos e inimigos estão apoiados;
+  - prévia aproximada em Python do layout.
+- **Testes:** a suíte `parte3_campos` ganhou checagens de travessia, tábuas, elevador, tipos de plataforma e focos de luz sem inimigos por perto.
+- **Segunda revisão independente:** nenhum bloqueio. Corrigidos: inimigos perto de três focos de luz; save antigo da parte 3 com ponto que não é mais foco (vai para o mais próximo); tábua cedendo com o druida no chão vizinho; texturas do chão regeneradas a cada renascimento (agora em cache, sem travar a tela).
+
+Limites: o Godot continua não executado neste ambiente. A arte do chão e das plataformas foi conferida só pela prévia em Python; falta captura real no motor.
+
+---
+
 # Parte 3 · Campos de Cultivo / Claviceps (2026-12-04)
 
 Pedido: criar a fase da parte 3 completa, seguindo o GDD v2, a ata de 27/10 e o padrão do projeto. A parte 2 está com outro membro do grupo, então as mudanças nos arquivos compartilhados são só ganchos.
