@@ -96,20 +96,49 @@ func travel_room(target: float, room_id: String) -> bool:
 	return success
 
 func walk_point(target: Vector2) -> bool:
-	var action = "right" if target.x > player.position.x else "left"
-	var jumped = target.y < player.position.y - 10
-	Input.action_press(action)
-	if jumped:
-		Input.action_press("jump")
-	for tick in range(180):
+	# Anda até o alvo por input: a direção acompanha a posição atual, pula
+	# sempre que o alvo está acima e o druida está no chão (não só no
+	# começo da perna — depois de cair num nível mais baixo ele precisa
+	# pular de novo), e atravessa o galho para baixo (agachar+pular, como
+	# em player.gd) quando o alvo está logo abaixo e o druida está em pé
+	# sobre um galho one-way. Sem isso, descer de um galho empilhado sobre
+	# outro no mesmo x (topo da escada de fungo/nicho) seria impossível.
+	var held = 0
+	var dropped = false
+	for tick in range(240):
 		await frames(1)
-		if tick == 25:
-			Input.action_release("jump")
-		if absf(player.position.x - target.x) < 10:
-			Input.action_release(action)
-		if player.is_on_floor() and absf(player.position.x - target.x) < 25 and absf(player.position.y - target.y) < 5:
+		var dx = target.x - player.position.x
+		if absf(dx) < 10:
+			Input.action_release("left")
+			Input.action_release("right")
+		elif dx > 0:
+			Input.action_release("left")
+			Input.action_press("right")
+		else:
+			Input.action_release("right")
+			Input.action_press("left")
+		if player.is_on_floor() and target.y > player.position.y + 10 and absf(dx) < 25 and not dropped:
+			var r = Level.room(game.room_id)
+			for b in r["branches"]:
+				if player.position.x > b.position.x and player.position.x < b.end.x and absf(player.position.y - b.position.y) < 1:
+					Input.action_press("down")
+					Input.action_press("jump")
+					await frames(2)
+					Input.action_release("jump")
+					Input.action_release("down")
+					dropped = true
+					break
+		if player.is_on_floor() and target.y < player.position.y - 10 and held == 0:
+			Input.action_press("jump")
+			held = 25
+		if held > 0:
+			held -= 1
+			if held == 0:
+				Input.action_release("jump")
+		if player.is_on_floor() and absf(dx) < 25 and absf(player.position.y - target.y) < 5:
 			break
-	Input.action_release(action)
+	Input.action_release("left")
+	Input.action_release("right")
 	Input.action_release("jump")
 	await frames(12)
 	var success = player.enabled and player.is_on_floor() and player.position.distance_to(target) < 30
@@ -135,19 +164,22 @@ func exit_room(expected: String, direction: String) -> bool:
 func drop_pit(expected: String) -> bool:
 	return await exit_room(expected, "right")
 
-# Sobe do caminho alto (y 278) até o galho do alçapão (y 202) e entra na porta.
+# Sobe do caminho alto (y 278) até a porta no alto: a zona fica ACIMA do
+# galho do alçapão (y 202), não sobre ele — andar por cima do galho não
+# basta. Anda até o x da porta pulando de novo a cada pouso (o jogo só
+# pula no pressionar, segurar não pula de novo) até a transição disparar.
 func climb_zone(expected: String, x: float) -> bool:
 	var direction = "right" if x > player.position.x else "left"
 	Input.action_press(direction)
-	Input.action_press("jump")
-	var ok = await wait_for(func(): return game.room_id == expected, 120)
+	var ok = false
+	for i in range(8):
+		Input.action_press("jump")
+		ok = await wait_for(func(): return game.room_id == expected, 30)
+		Input.action_release("jump")
+		if ok:
+			break
+		await frames(5)
 	Input.action_release(direction)
-	if not ok:
-		# Caiu no galho do alçapão fora da zona: anda até ela.
-		Input.action_press(direction)
-		ok = await wait_for(func(): return game.room_id == expected, 120)
-		Input.action_release(direction)
-	Input.action_release("jump")
 	if ok:
 		world = game.world
 		player = world.player
@@ -169,13 +201,29 @@ func jump_to_x(x: float) -> void:
 	Input.action_release("jump")
 	await frames(5)
 
-# Sobe os degraus do laço da sala atual até a porta no alto da sala de baixo.
+# Sobe os degraus do laço da sala atual até a porta no alto da sala de cima.
+# A zona fica ACIMA do último galho, não sobre ele: no topo da escada,
+# anda até o centro da zona pulando até a transição disparar.
 func climb_back(expected: String) -> bool:
 	var r = Level.room(game.room_id)
 	var loop = r["loops"][0]
 	for i in range(1, loop["points"].size()):
 		await jump_to_x(loop["points"][i].x)
-	var ok = await wait_for(func(): return game.room_id == expected, 120)
+	var zone_x = 0.0
+	for e in r["exits"]:
+		if String(e["trigger"]) == "zone":
+			zone_x = float(e["zone"].position.x + e["zone"].size.x * 0.5)
+	var direction = "right" if zone_x > player.position.x else "left"
+	Input.action_press(direction)
+	var ok = false
+	for i in range(8):
+		Input.action_press("jump")
+		ok = await wait_for(func(): return game.room_id == expected, 30)
+		Input.action_release("jump")
+		if ok:
+			break
+		await frames(5)
+	Input.action_release(direction)
 	if ok:
 		world = game.world
 		player = world.player
@@ -183,6 +231,65 @@ func climb_back(expected: String) -> bool:
 		await frames(8)
 	else:
 		print("CLIMB_FAILURE: expected=", expected, " room=", game.room_id, " pos=", player.position)
+	return ok
+
+# Atravessa a sala em direção a target (com os saltos da sala) até cair
+# num vão e mudar para a sala esperada. Usado no jardim suspenso, que não
+# tem saída de borda: só os dois vãos no chão. Anda sem sair do lugar
+# (preso num degrau) também pula, como um jogador faria; perto dos vãos
+# não há ponto de salto, para não pular por cima da saída.
+func fall_through(expected: String, target: float, room_id: String) -> bool:
+	var r = Level.room(room_id)
+	var direction = 1.0 if target > player.position.x else -1.0
+	var action = "right" if direction > 0 else "left"
+	var key = "right" if direction > 0 else "left"
+	var jumps: Array = []
+	for point in r["jumps"][key]:
+		if direction * (point - player.position.x) > 0 and direction * (target - point) > 0:
+			jumps.append(point)
+	var next_jump = 0
+	var held = 0
+	var last_x = player.position.x
+	var stuck = 0
+	Input.action_press(action)
+	var changed = false
+	for tick in range(5000):
+		if game.room_id != room_id or not is_instance_valid(player):
+			changed = true
+			break
+		if next_jump < jumps.size() and direction * (player.position.x - jumps[next_jump]) >= 0 and player.is_on_floor():
+			Input.action_press("jump")
+			held = 25
+			next_jump += 1
+		if player.is_on_floor() and absf(player.position.x - last_x) < 2.0:
+			stuck += 1
+		else:
+			stuck = 0
+		last_x = player.position.x
+		if stuck >= 12 and held == 0 and player.is_on_floor():
+			Input.action_press("jump")
+			held = 25
+			stuck = 0
+		if held > 0:
+			held -= 1
+			if held == 0:
+				Input.action_release("jump")
+		await frames(1)
+		if game.room_id != room_id or not is_instance_valid(player):
+			changed = true
+			break
+		if direction * (target - player.position.x) < 10 or not player.enabled:
+			break
+	Input.action_release(action)
+	Input.action_release("jump")
+	var ok = changed and game.room_id == expected
+	if ok:
+		world = game.world
+		player = world.player
+		player.invulnerable = 1000
+		await frames(8)
+	else:
+		print("STAIR_FAILURE: expected=", expected, " room=", game.room_id, " pos=", player.position if is_instance_valid(player) else null)
 	return ok
 
 func collect_memory(id: String, room_id: String, at: Vector2) -> bool:
@@ -299,23 +406,32 @@ func metadata_checks() -> void:
 		if String(r["id"]) != "vestibulo" and bool(r.get("portal", false)):
 			portal_elsewhere = true
 	check(not portal_elsewhere, "só o vestíbulo tem portal")
-	# Spawns das saídas: sobre chão da sala de destino e fora das zonas de retorno.
+	# Spawns das saídas: bordas caem sobre chão da sala de destino; chegadas
+	# verticais caem do topo (descida, com velocidade para baixo, no mesmo
+	# x do shaft) ou sobem da boca do poço (subida, com velocidade para
+	# cima), com chão/galhos abaixo para pousar. A carência de 0,8 s do jogo
+	# impede que um spawn dentro da boca da zona de volta redisparo a saída.
 	var spawns_ok = true
 	for r in Level.ROOMS:
 		for e in r["exits"]:
 			var target = Level.room(String(e["to"]))
 			var spawn = e["spawn"]
-			var on_floor = false
-			for surface in target["ground"] + target["branches"]:
-				if spawn.x > surface.position.x and spawn.x < surface.end.x and spawn.y == surface.position.y:
-					on_floor = true
-			spawns_ok = spawns_ok and on_floor
-			for e2 in target["exits"]:
-				if String(e2["trigger"]) == "zone" and e2["zone"].has_point(spawn):
-					spawns_ok = false
-			if spawn.x <= 25 or spawn.x >= float(target["width"]) - 25:
-				spawns_ok = false
-	check(spawns_ok, "spawns das saídas caem sobre chão e fora das zonas de retorno")
+			if String(e["trigger"]) == "left" or String(e["trigger"]) == "right":
+				var on_floor = false
+				for surface in target["ground"] + target["branches"]:
+					if spawn.x > surface.position.x and spawn.x < surface.end.x and spawn.y == surface.position.y:
+						on_floor = true
+				spawns_ok = spawns_ok and on_floor
+			else:
+				var below = false
+				for surface in target["ground"] + target["branches"]:
+					if spawn.x > surface.position.x and spawn.x < surface.end.x and surface.position.y > spawn.y:
+						below = true
+				spawns_ok = spawns_ok and below and float(e.get("spawn_vy", 0.0)) != 0.0
+				if float(e.get("spawn_vy", 0.0)) > 0.0:
+					var zone_cx = float(e["zone"].position.x) + float(e["zone"].size.x) * 0.5
+					spawns_ok = spawns_ok and spawn.y <= 150.0 and absf(spawn.x - zone_cx) <= 40.0
+	check(spawns_ok, "spawns das saídas: bordas sobre chão, verticais com velocidade e pouso abaixo")
 	check(Level.REGIONS.size() == 6, "seis regiões continuam")
 
 func _run() -> void:
@@ -370,29 +486,32 @@ func _run() -> void:
 	check(await exit_room("entrada", "left"), "borda esquerda da ponte volta à entrada")
 	check(player.position.distance_to(Vector2(1200, 490)) < 30, "druida aparece no lado direito da entrada")
 	# Ciclo: galerias -> jardim_alto -> copas -> jardim_alto -> galerias.
+	# O jardim não tem borda: atravessa-se de um vão ao outro, e cada
+	# chegada cai do topo (descida) ou sobe da boca do poço (subida), no
+	# mesmo x de onde saiu — nunca no meio de um chão aberto.
 	await go_room("galerias", Vector2(200, 506), 1.0)
 	check(await walk_point(Vector2(260, 430)) and await walk_point(Vector2(480, 354)) and await walk_point(Vector2(700, 278)), "galerias: escada oeste alcança o caminho alto")
 	check(await climb_zone("jardim_alto", 880.0), "porta no alto das galerias entrega o jardim suspenso")
-	check(await travel_room(1860.0, "jardim_alto"), "jardim suspenso: colinas levam à borda direita")
-	check(await exit_room("copas", "right"), "borda direita do jardim entrega as copas pelo alto")
-	check(player.position.y < 300, "chegada às copas é pelo caminho alto")
+	check(await wait_for(func(): return player.is_on_floor(), 90) and player.position.distance_to(Vector2(955, 430)) < 40, "chegada ao jardim é no patamar da escada leste")
+	check(await fall_through("copas", 60.0, "jardim_alto"), "vão oeste do jardim desce para as copas")
+	check(await wait_for(func(): return player.is_on_floor(), 90) and player.position.distance_to(Vector2(690, 278)) < 40, "chegada às copas é pelo caminho alto, no mesmo x do vão")
 	check(await climb_zone("jardim_alto", 680.0), "porta no alto das copas volta ao jardim suspenso")
-	check(await travel_room(60.0, "jardim_alto"), "jardim suspenso: retorno à borda esquerda")
-	check(await exit_room("galerias", "left"), "borda esquerda do jardim volta às galerias pelo alto (ciclo)")
-	check(player.position.distance_to(Vector2(700, 278)) < 30, "ciclo fecha nas galerias, no caminho alto")
+	check(await wait_for(func(): return player.is_on_floor(), 90) and player.position.distance_to(Vector2(750, 354)) < 40, "volta ao jardim é no patamar da escada oeste")
+	check(await fall_through("galerias", 1860.0, "jardim_alto"), "vão leste do jardim desce para as galerias")
+	check(await wait_for(func(): return player.is_on_floor(), 90) and player.position.distance_to(Vector2(890, 278)) < 40, "ciclo fecha nas galerias, no caminho alto, no mesmo x do vão")
 	# Sala escondida: poço das copas -> nicho -> volta pela escada.
 	await go_room("copas", Vector2(700, 650), 1.0)
 	check(await drop_pit("nicho"), "poço das copas entrega o nicho escondido")
 	check(await collect_memory("canopy", "nicho", Vector2(300, 490)), "nicho escondido guarda a memória canopy")
 	await setup_at(Vector2(300, 590))
 	check(await climb_back("copas"), "escada do nicho volta às copas")
-	check(player.position.distance_to(Vector2(750, 650)) < 30, "volta do nicho aparece no chão das copas")
+	check(await wait_for(func(): return player.is_on_floor(), 90) and player.position.distance_to(Vector2(905, 650)) < 30, "volta do nicho sobe da boca do poço e pousa na bacia das copas")
 	# Sala opcional: poço do poco -> fungo -> volta pela escada.
 	await go_room("poco", Vector2(900, 650), 1.0)
 	check(await drop_pit("fungo"), "poço da rede entrega a câmara fúngica opcional")
 	await setup_at(Vector2(400, 590))
 	check(await climb_back("poco"), "escada da câmara volta ao poço")
-	check(player.position.distance_to(Vector2(1200, 650)) < 30, "volta da câmara aparece na bacia do poço")
+	check(await wait_for(func(): return player.is_on_floor(), 90) and player.position.distance_to(Vector2(1145, 650)) < 30, "volta da câmara sobe da boca do poço e pousa na bacia do poço")
 	# Primeiro lótus: oração na ponte e renascimento na sala certa.
 	await go_room("ponte", Vector2(400, 506), 1.0)
 	check(await travel_room(700.0, "ponte"), "ponte: chão leva ao primeiro lótus")
@@ -412,7 +531,7 @@ func _run() -> void:
 		{"room": "entrada", "points": [Vector2(130,490),Vector2(360,414),Vector2(520,338),Vector2(700,262),Vector2(900,262),Vector2(1040,338),Vector2(1200,414),Vector2(1040,490)]},
 		{"room": "ponte", "points": [Vector2(110,506),Vector2(290,430),Vector2(470,360),Vector2(900,282),Vector2(1350,360),Vector2(1500,430),Vector2(1680,466)]},
 		{"room": "poco", "points": [Vector2(60,506),Vector2(240,430),Vector2(430,354),Vector2(900,278),Vector2(1320,354),Vector2(1510,430),Vector2(1700,506)]},
-		{"room": "copas", "points": [Vector2(30,506),Vector2(230,430),Vector2(450,354),Vector2(900,278),Vector2(1190,278),Vector2(1380,220)]},
+		{"room": "copas", "points": [Vector2(30,578),Vector2(150,500),Vector2(230,430),Vector2(450,354),Vector2(900,278),Vector2(1190,278),Vector2(1380,220)]},
 		{"room": "vestibulo", "points": [Vector2(40,450),Vector2(160,374),Vector2(330,298),Vector2(550,222),Vector2(710,222),Vector2(830,298),Vector2(990,222),Vector2(1260,298),Vector2(1440,374),Vector2(1580,430),Vector2(1760,506)]}
 	]:
 		await go_room(String(loop["room"]), loop["points"][0], 1.0)

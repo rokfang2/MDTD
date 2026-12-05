@@ -89,6 +89,11 @@ func _draw() -> void:
 			joined.append(rect)
 	for rect in joined:
 		_draw_root(rect,16)
+	# Teto com boca de poço (fungo/nicho): desenha como solo, sem o
+	# preenchimento de solo profundo — só a faixa rochosa do teto.
+	if mode == "trail" and not room.is_empty():
+		for rect in room.get("ceiling", []):
+			_draw_root(rect,16)
 	if mode == "trail":
 		for rect in _joined_branches():
 			_draw_branch(rect)

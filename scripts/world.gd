@@ -60,6 +60,8 @@ var checkpoint_room = "entrada"
 var spawn_point = Vector2.ZERO
 var has_spawn = false
 var spawn_facing = 1.0
+var spawn_vy = 0.0            # velocidade vertical de chegada (main passa a da saída)
+var exit_grace = 0.0          # após trocar de sala, saídas não disparam por 0,8 s
 var transitioning = false
 var room_lotus = Vector2.ZERO
 var room_has_lotus = false
@@ -137,6 +139,10 @@ func _ready() -> void:
 			if room_has_lotus:
 				room_lotus = room["lotus"]
 			platforms.assign(room["ground"])
+			# Teto com boca de poço (fungo/nicho): sólido como chão, fora da
+			# cadeia de chão — o druida cai por ele vindo da sala de cima.
+			for c in room.get("ceiling", []):
+				platforms.append(c)
 			branches.assign(room["branches"])
 			for data in room["enemies"]:
 				enemies.append({"x":float(data[0]),"y":float(data[1]),"home":float(data[0]),"base_y":float(data[1]),"hp":24,"t":0.0,"kind":data[2],"state":"patrol","timer":1.0,"direction":-1.0,"flash":0.0,"aim":Vector2.ZERO,"moving":false,"tag":""})
@@ -216,8 +222,14 @@ func _ready() -> void:
 	player.has_fragment = flower
 	if mode == "trail":
 		# Transição de sala: o druida entra no ponto da saída; senão, no checkpoint.
+		# Chegadas verticais mantêm a velocidade da saída (caindo do topo ou
+		# subindo da boca do poço) e ganham carência para não redisparar a
+		# saída de retorno ao atravessá-la.
 		player.position = spawn_point if has_spawn else checkpoint
 		player.facing = spawn_facing
+		if has_spawn:
+			player.velocity = Vector2(0, spawn_vy)
+			exit_grace = 0.8
 	elif mode == "sanctuary":
 		player.position = Sanctuary.SPAWN
 	else:
@@ -356,6 +368,7 @@ func _physics_process(dt: float) -> void:
 		queue_redraw()
 		return
 	flower_cooldown = maxf(0, flower_cooldown - dt)
+	exit_grace = maxf(0, exit_grace - dt)
 	lavanda_time = maxf(0, lavanda_time - dt)
 	lavanda_cooldown = maxf(0, lavanda_cooldown - dt)
 	pulse_time = maxf(0,pulse_time-dt)
@@ -435,14 +448,19 @@ func _tick_trail(dt: float) -> void:
 			if Input.is_action_just_pressed("interact") and player.enabled:
 				entered_arena.emit()
 		# Saídas da sala: bordas (direita avança, esquerda volta) e zonas
-		# (poços para baixo, portas no alto). O poço dispara antes da queda.
-		if not transitioning and player.enabled and not respawn_hold:
-			if player.position.x >= _world_width() - 25:
+		# (poços para baixo, portas no alto). A borda só dispara com o
+		# druida no chão do corredor de saída — nunca no ar, antes da
+		# hora. A carência pós-transição impede o retorno imediato quando
+		# a chegada atravessa a zona de saída (caindo do topo ou subindo
+		# da boca do poço). Poços disparam no FUNDO do shaft, depois de
+		# cair ~110px dentro dele — nunca na linha do chão.
+		if not transitioning and player.enabled and not respawn_hold and exit_grace <= 0:
+			if player.position.x >= _world_width() - 25 and player.is_on_floor():
 				for e in room["exits"]:
 					if e["trigger"] == "right":
 						_exit_room(e)
 						return
-			elif player.position.x <= 25:
+			elif player.position.x <= 25 and player.is_on_floor():
 				for e in room["exits"]:
 					if e["trigger"] == "left":
 						_exit_room(e)
@@ -475,7 +493,7 @@ func _tick_trail(dt: float) -> void:
 func _exit_room(e: Dictionary) -> void:
 	transitioning = true
 	player.enabled = false
-	room_exited.emit({"to": String(e["to"]), "spawn": e["spawn"], "facing": float(e.get("facing", 1.0))})
+	room_exited.emit({"to": String(e["to"]), "spawn": e["spawn"], "facing": float(e.get("facing", 1.0)), "spawn_vy": float(e.get("spawn_vy", 0.0))})
 
 func _tick_prayer(dt: float) -> bool:
 	if not praying:

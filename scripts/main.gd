@@ -359,9 +359,11 @@ func start_world(mode: String) -> void:
 
 # Transição de sala: reconstrói o mundo na sala de destino, com o druida
 # entrando pelo lado da saída (esquerda ao avançar, direita ao voltar).
-func start_room(id: String, spawn: Vector2, facing: float = 1.0) -> void:
+# spawn_vy é a velocidade vertical de chegada (caindo do topo ou subindo
+# da boca do poço); nas bordas é zero.
+func start_room(id: String, spawn: Vector2, facing: float = 1.0, spawn_vy: float = 0.0) -> void:
 	room_id = id
-	_create_world("trail", spawn, true, facing)
+	_create_world("trail", spawn, true, facing, spawn_vy)
 
 func _on_room_exited(exit: Dictionary) -> void:
 	if state != "playing" or world == null or not is_instance_valid(world):
@@ -378,7 +380,7 @@ func _on_room_exited(exit: Dictionary) -> void:
 	await tween.finished
 	if not is_instance_valid(fade):
 		return
-	start_room(String(exit["to"]), exit["spawn"], float(exit.get("facing", 1.0)))
+	start_room(String(exit["to"]), exit["spawn"], float(exit.get("facing", 1.0)), float(exit.get("spawn_vy", 0.0)))
 	world.process_mode = Node.PROCESS_MODE_DISABLED
 	var tween2 = create_tween()
 	tween2.tween_property(fade, "color:a", 0.0, 0.25)
@@ -395,7 +397,7 @@ func _on_checkpoint_activated(at: Vector2) -> void:
 	checkpoint_lit = true
 	_write_save()
 
-func _create_world(mode: String, spawn: Vector2 = Vector2.ZERO, has_spawn: bool = false, facing: float = 1.0) -> void:
+func _create_world(mode: String, spawn: Vector2 = Vector2.ZERO, has_spawn: bool = false, facing: float = 1.0, spawn_vy: float = 0.0) -> void:
 	_remove_menu()
 	if world != null and is_instance_valid(world):
 		remove_child(world)
@@ -415,6 +417,7 @@ func _create_world(mode: String, spawn: Vector2 = Vector2.ZERO, has_spawn: bool 
 		world.spawn_point = spawn
 		world.has_spawn = has_spawn
 		world.spawn_facing = facing
+		world.spawn_vy = spawn_vy
 	world.entered_arena.connect(func(): start_world.call_deferred("arena"))
 	world.entered_trail.connect(func(): start_world.call_deferred("trail"))
 	world.room_exited.connect(_on_room_exited)

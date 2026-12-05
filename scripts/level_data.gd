@@ -15,6 +15,15 @@ extends RefCounted
 # dash) nas duas direções. Os pontos de salto do percurso principal de cada
 # sala e os laços de rota alta incluem um ponto em cada mudança de altura —
 # o caminhador (testes/simulador) pula uma vez por segmento.
+# CONTINUIDADE entre salas (o jogador sente a costura): a altura do chão
+# na saída de borda é a mesma na entrada do outro lado; poços são shafts
+# com paredes e o gatilho fica no FUNDO (o druida cai ~110px antes de
+# teleportar); quem desce aparece CAINDO do topo da sala de baixo, no
+# mesmo x do shaft, com a boca do poço no teto ("ceiling"); quem sobe
+# escala galhos até o topo e aparece SUBINDO ao lado da boca do poço;
+# portas no alto têm escadaria no chão da sala de cima, no mesmo x.
+# "spawn_vy" é a velocidade vertical de chegada (positiva = caindo,
+# negativa = subindo); sem ela o druida chega parado.
 
 const REGIONS = [
 	{"name":"Reino Verdejante","start":0.0,"end":2172.0},
@@ -29,11 +38,14 @@ const REGIONS = [
 # REGIONS), theme (garden/fungal/ruins, escolhe o fundo), width, bg (fundo
 # da sala, com fallback gracioso se o PNG ainda não foi subido), platform_
 # style ("root" = galhos de raiz, "stone" = plataforma de pedra),
-# ground/branches (Rect2 locais), enemies ([x,y,"kind"] — a ordem global
+# ground/branches (Rect2 locais), ceiling (teto com boca de poço, só
+# fungo/nicho — sólidos como chão, desenhados como solo, fora da cadeia
+# de chão), enemies ([x,y,"kind"] — a ordem global
 # dos tipos é a histórica, só reposicionada entre as salas), memories
 # ([{"id","pos","text"}] — mesmos 8 ids), lotus (Vector2 ou null),
 # portal (só vestibulo), exits ({"trigger":"left"/"right"/"zone",
-# "zone":Rect2 só para zone, "to":id, "spawn":Vector2, "facing":float}),
+# "zone":Rect2 só para zone, "to":id, "spawn":Vector2, "facing":float,
+# "spawn_vy":float opcional — velocidade vertical de chegada}),
 # jumps ({"right":[...],"left":[...]} pontos de salto do percurso
 # principal), loops (rotas altas, [{"id","memory","points":[Vector2]}]),
 # map_rect (caixa no mapa do Tab).
@@ -41,14 +53,14 @@ const ROOMS = [
 	{
 		"id":"entrada","name":"Entrada Verdejante","region":0,"theme":"garden","width":1280.0,
 		"bg":"res://assets/textures/room_bg_garden.png","platform_style":"root",
-		"ground":[Rect2(-100,490,760,250),Rect2(660,444,320,300),Rect2(980,490,400,250)],
+		"ground":[Rect2(-100,490,760,250),Rect2(660,444,320,300),Rect2(980,506,400,250)],
 		"branches":[Rect2(280,414,160,20),Rect2(440,338,160,20),Rect2(600,262,360,20),Rect2(960,338,160,20),Rect2(1120,414,160,20)],
 		"enemies":[[400,490,"scout"],[820,444,"scout"]],
 		"memories":[{"id":"roots","pos":Vector2(820,444),"text":"SEIVA FOSSILIZADA\nAs raízes desceram além de onde a luz alcança. Não procuravam água. Procuravam mais terra."}],
 		"lotus":null,"portal":false,
 		"exits":[{"trigger":"right","to":"ponte","spawn":Vector2(80,506),"facing":1.0}],
 		"jumps":{"right":[630.0],"left":[1010.0]},
-		"loops":[{"id":"verde_high","memory":"roots","points":[Vector2(130,490),Vector2(360,414),Vector2(520,338),Vector2(700,262),Vector2(900,262),Vector2(1040,338),Vector2(1200,414),Vector2(1040,490)]}],
+		"loops":[{"id":"verde_high","memory":"roots","points":[Vector2(130,490),Vector2(360,414),Vector2(520,338),Vector2(700,262),Vector2(900,262),Vector2(1040,338),Vector2(1200,414),Vector2(1040,506)]}],
 		"map_rect":Rect2(0,100,120,90)
 	},
 	{
@@ -63,7 +75,7 @@ const ROOMS = [
 		],
 		"lotus":Vector2(700,450),"portal":false,
 		"exits":[
-			{"trigger":"left","to":"entrada","spawn":Vector2(1200,490),"facing":-1.0},
+			{"trigger":"left","to":"entrada","spawn":Vector2(1200,506),"facing":-1.0},
 			{"trigger":"right","to":"poco","spawn":Vector2(80,506),"facing":1.0}
 		],
 		"jumps":{"right":[470.0,1370.0],"left":[1750.0,950.0,470.0]},
@@ -81,7 +93,7 @@ const ROOMS = [
 		"exits":[
 			{"trigger":"left","to":"ponte","spawn":Vector2(1840,506),"facing":-1.0},
 			{"trigger":"right","to":"galerias","spawn":Vector2(80,506),"facing":1.0},
-			{"trigger":"zone","zone":Rect2(1040,650,90,250),"to":"fungo","spawn":Vector2(640,590),"facing":1.0}
+			{"trigger":"zone","zone":Rect2(1040,760,90,120),"to":"fungo","spawn":Vector2(1085,90),"facing":1.0,"spawn_vy":300.0}
 		],
 		"jumps":{"right":[270.0,550.0,730.0,1010.0,1280.0,1560.0],"left":[1160.0,890.0,610.0,330.0]},
 		"loops":[{"id":"poco_alto","memory":"echo","points":[Vector2(60,506),Vector2(240,430),Vector2(430,354),Vector2(900,278),Vector2(1320,354),Vector2(1510,430),Vector2(1700,506)]}],
@@ -91,13 +103,14 @@ const ROOMS = [
 		"id":"fungo","name":"Câmara Fúngica","region":2,"theme":"fungal","width":1280.0,
 		"bg":"res://assets/textures/room_bg_fungal.png","platform_style":"root",
 		"ground":[Rect2(-100,590,1380,200)],
-		"branches":[Rect2(300,514,220,20),Rect2(530,438,220,20)],
+		"ceiling":[Rect2(860,0,180,40),Rect2(1130,0,180,40)],
+		"branches":[Rect2(300,514,220,20),Rect2(530,438,220,20),Rect2(750,362,220,20),Rect2(950,286,220,20),Rect2(950,210,180,20)],
 		"enemies":[[400,590,"spitter"],[640,438,"fly"]],
 		"memories":[],
 		"lotus":null,"portal":false,
-		"exits":[{"trigger":"zone","zone":Rect2(580,320,160,130),"to":"poco","spawn":Vector2(1200,650),"facing":1.0}],
+		"exits":[{"trigger":"zone","zone":Rect2(1040,60,90,100),"to":"poco","spawn":Vector2(1145,600),"facing":1.0,"spawn_vy":-620.0}],
 		"jumps":{"right":[],"left":[]},
-		"loops":[{"id":"fungo_subida","memory":"","points":[Vector2(210,590),Vector2(440,514),Vector2(640,438)]}],
+		"loops":[{"id":"fungo_subida","memory":"","points":[Vector2(210,590),Vector2(440,514),Vector2(640,438),Vector2(860,362),Vector2(1060,286),Vector2(1040,210)]}],
 		"map_rect":Rect2(310,220,120,70)
 	},
 	{
@@ -110,8 +123,8 @@ const ROOMS = [
 		"lotus":Vector2(300,578),"portal":false,
 		"exits":[
 			{"trigger":"left","to":"poco","spawn":Vector2(1840,506),"facing":-1.0},
-			{"trigger":"right","to":"copas","spawn":Vector2(80,506),"facing":1.0},
-			{"trigger":"zone","zone":Rect2(820,110,140,100),"to":"jardim_alto","spawn":Vector2(80,430),"facing":1.0}
+			{"trigger":"right","to":"copas","spawn":Vector2(80,578),"facing":1.0},
+			{"trigger":"zone","zone":Rect2(820,80,140,100),"to":"jardim_alto","spawn":Vector2(955,380),"facing":1.0,"spawn_vy":-620.0}
 		],
 		"jumps":{"right":[190.0,470.0,970.0,1210.0,1630.0],"left":[1690.0,1270.0,1030.0,530.0,250.0]},
 		"loops":[
@@ -123,48 +136,49 @@ const ROOMS = [
 	{
 		"id":"jardim_alto","name":"Jardim Suspenso","region":4,"theme":"garden","width":1920.0,
 		"bg":"res://assets/textures/room_bg_garden.png","platform_style":"root",
-		"ground":[Rect2(-100,430,500,300),Rect2(400,354,400,340),Rect2(800,430,500,300),Rect2(1300,354,400,340),Rect2(1700,430,320,300)],
+		"ground":[Rect2(-100,430,500,300),Rect2(400,354,240,340),Rect2(740,354,60,340),Rect2(800,430,60,300),Rect2(950,430,350,300),Rect2(1300,354,400,340),Rect2(1700,430,320,300)],
 		"branches":[Rect2(450,300,200,20),Rect2(1350,300,200,20)],
 		"enemies":[],
 		"memories":[],
 		"lotus":null,"portal":false,
 		"exits":[
-			{"trigger":"left","to":"galerias","spawn":Vector2(700,278),"facing":-1.0},
-			{"trigger":"right","to":"copas","spawn":Vector2(800,278),"facing":1.0}
+			{"trigger":"zone","zone":Rect2(860,540,90,120),"to":"galerias","spawn":Vector2(890,120),"facing":-1.0,"spawn_vy":300.0},
+			{"trigger":"zone","zone":Rect2(640,470,100,120),"to":"copas","spawn":Vector2(690,120),"facing":1.0,"spawn_vy":300.0}
 		],
-		"jumps":{"right":[370.0,1270.0],"left":[1730.0,830.0]},
+		"jumps":{"right":[],"left":[950.0]},
 		"loops":[],
 		"map_rect":Rect2(490,0,170,80)
 	},
 	{
 		"id":"copas","name":"Copas Antigas","region":4,"theme":"garden","width":1920.0,
 		"bg":"res://assets/textures/room_bg_garden.png","platform_style":"root",
-		"ground":[Rect2(-100,506,380,340),Rect2(280,578,340,300),Rect2(620,650,180,250),Rect2(890,650,220,250),Rect2(1110,578,340,300),Rect2(1450,506,570,340)],
-		"branches":[Rect2(120,430,220,20),Rect2(340,354,220,20),Rect2(560,278,700,20),Rect2(600,202,160,20),Rect2(1260,220,240,20),Rect2(1500,354,230,20),Rect2(1730,430,230,20)],
+		"ground":[Rect2(-100,578,380,340),Rect2(280,578,340,300),Rect2(620,650,180,250),Rect2(890,650,220,250),Rect2(1110,578,340,300),Rect2(1450,506,300,340),Rect2(1750,450,270,340)],
+		"branches":[Rect2(60,500,180,20),Rect2(120,430,220,20),Rect2(340,354,220,20),Rect2(560,278,700,20),Rect2(600,202,160,20),Rect2(1260,220,240,20),Rect2(1500,354,230,20),Rect2(1730,430,230,20)],
 		"enemies":[[400,578,"spitter"],[1150,578,"scout"],[1600,506,"spitter"]],
 		"memories":[{"id":"rings","pos":Vector2(1380,220),"text":"ANÉIS DAS COPAS\nCada camada cresceu em torno de uma ausência. A floresta lembra o espaço que os antigos deixaram."}],
 		"lotus":null,"portal":false,
 		"exits":[
 			{"trigger":"left","to":"galerias","spawn":Vector2(1840,578),"facing":-1.0},
 			{"trigger":"right","to":"vestibulo","spawn":Vector2(80,450),"facing":1.0},
-			{"trigger":"zone","zone":Rect2(620,110,140,100),"to":"jardim_alto","spawn":Vector2(1840,430),"facing":1.0},
-			{"trigger":"zone","zone":Rect2(800,650,90,250),"to":"nicho","spawn":Vector2(640,590),"facing":1.0}
+			{"trigger":"zone","zone":Rect2(620,80,140,100),"to":"jardim_alto","spawn":Vector2(750,304),"facing":-1.0,"spawn_vy":-620.0},
+			{"trigger":"zone","zone":Rect2(800,760,90,120),"to":"nicho","spawn":Vector2(845,90),"facing":1.0,"spawn_vy":300.0}
 		],
-		"jumps":{"right":[250.0,490.0,770.0,1080.0,1420.0],"left":[1480.0,1140.0,920.0,650.0,310.0]},
-		"loops":[{"id":"copas_alto","memory":"rings","points":[Vector2(30,506),Vector2(230,430),Vector2(450,354),Vector2(900,278),Vector2(1190,278),Vector2(1380,220)]}],
+		"jumps":{"right":[490.0,770.0,1080.0,1420.0,1690.0],"left":[1480.0,1140.0,920.0,650.0]},
+		"loops":[{"id":"copas_alto","memory":"rings","points":[Vector2(30,578),Vector2(150,500),Vector2(230,430),Vector2(450,354),Vector2(900,278),Vector2(1190,278),Vector2(1380,220)]}],
 		"map_rect":Rect2(670,100,170,90)
 	},
 	{
 		"id":"nicho","name":"Nicho Suspenso","region":4,"theme":"garden","width":1280.0,
 		"bg":"res://assets/textures/room_bg_garden.png","platform_style":"root",
 		"ground":[Rect2(-100,590,1380,200)],
-		"branches":[Rect2(150,490,200,20),Rect2(400,514,220,20),Rect2(530,438,220,20)],
+		"ceiling":[Rect2(620,0,180,40),Rect2(890,0,180,40)],
+		"branches":[Rect2(150,490,200,20),Rect2(400,514,220,20),Rect2(530,438,220,20),Rect2(750,362,220,20),Rect2(755,286,180,20),Rect2(755,210,180,20)],
 		"enemies":[],
 		"memories":[{"id":"canopy","pos":Vector2(300,490),"text":"SOBRE AS COPAS\nA trilha dos sentinelas contorna as raízes. Todos os caminhos voltam à floresta."}],
 		"lotus":null,"portal":false,
-		"exits":[{"trigger":"zone","zone":Rect2(580,320,160,130),"to":"copas","spawn":Vector2(750,650),"facing":1.0}],
+		"exits":[{"trigger":"zone","zone":Rect2(800,60,90,100),"to":"copas","spawn":Vector2(905,600),"facing":1.0,"spawn_vy":-620.0}],
 		"jumps":{"right":[],"left":[]},
-		"loops":[{"id":"nicho_subida","memory":"canopy","points":[Vector2(60,590),Vector2(300,490),Vector2(440,514),Vector2(640,438)]}],
+		"loops":[{"id":"nicho_subida","memory":"canopy","points":[Vector2(60,590),Vector2(300,490),Vector2(440,514),Vector2(640,438),Vector2(860,362),Vector2(845,286),Vector2(845,210)]}],
 		"map_rect":Rect2(670,220,120,70)
 	},
 	{
@@ -175,7 +189,7 @@ const ROOMS = [
 		"enemies":[[750,298,"fly"],[700,610,"scout"],[1450,450,"scout"],[1950,506,"spitter"],[2300,506,"scout"]],
 		"memories":[{"id":"threshold","pos":Vector2(820,298),"text":"ANTES DO NINHO\nQuem chegou por baixo ouviu a Rede primeiro. Quem voltou por cima aprendeu a distinguir suas vozes."}],
 		"lotus":Vector2(1700,506),"portal":true,
-		"exits":[{"trigger":"left","to":"copas","spawn":Vector2(1840,506),"facing":-1.0}],
+		"exits":[{"trigger":"left","to":"copas","spawn":Vector2(1840,450),"facing":-1.0}],
 		"jumps":{"right":[230.0,530.0,950.0,1270.0,1570.0],"left":[1630.0,1330.0,1010.0,590.0,290.0]},
 		"loops":[{"id":"vestibulo_alto","memory":"threshold","points":[Vector2(40,450),Vector2(160,374),Vector2(330,298),Vector2(550,222),Vector2(710,222),Vector2(830,298),Vector2(990,222),Vector2(1260,298),Vector2(1440,374),Vector2(1580,430),Vector2(1760,506)]}],
 		"map_rect":Rect2(850,100,230,90)
