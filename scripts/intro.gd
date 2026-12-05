@@ -138,7 +138,10 @@ func _show_slide(i: int) -> void:
 	label.visible_characters = 0
 	box.visible = false
 	arrow.visible = false
-	picture.texture = load(SLIDES[i].image)
+	var slide_tex = load(SLIDES[i].image) as Texture2D
+	if slide_tex == null:
+		push_error("intro: imagem ausente: " + SLIDES[i].image)
+	picture.texture = slide_tex
 	picture.scale = Vector2.ONE
 	if zoom_tween:
 		zoom_tween.kill()

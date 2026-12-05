@@ -103,12 +103,16 @@ func _ready() -> void:
 	elif mode == "sanctuary":
 		# Santuário do Lótus: a imagem do santuário como pano de fundo, chão
 		# plano, a lótus dourada no centro e as plantas ajoelhadas em volta.
-		var backdrop = Sprite2D.new()
-		backdrop.texture = load(Sanctuary.BACKDROP)
-		backdrop.position = Vector2(640, 360)
-		backdrop.z_index = -5
-		backdrop.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		add_child(backdrop)
+		var backdrop_tex = load(Sanctuary.BACKDROP) as Texture2D
+		if backdrop_tex == null:
+			push_error("santuario: imagem de fundo ausente: " + Sanctuary.BACKDROP)
+		else:
+			var backdrop = Sprite2D.new()
+			backdrop.texture = backdrop_tex
+			backdrop.position = Vector2(640, 360)
+			backdrop.z_index = -5
+			backdrop.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			add_child(backdrop)
 		platforms = [Sanctuary.GROUND]
 		var lotus_tex = PixelArt.golden_lotus()
 		var lotus = Sprite2D.new()
@@ -313,7 +317,7 @@ func _physics_process(dt: float) -> void:
 		use_lavanda()
 	queue_redraw()
 
-func _tick_sanctuary(dt: float) -> void:
+func _tick_sanctuary(_dt: float) -> void:
 	player.position.x = clampf(player.position.x, 25, 1255)
 	for npc in sanctuary_npcs:
 		if absf(player.position.x - float(npc["x"])) < 70 and player.is_on_floor():

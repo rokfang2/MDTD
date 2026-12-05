@@ -185,7 +185,13 @@ static func plant_npc(variant: int) -> Texture2D:
 	var key = "plant_npc_%d" % variant
 	if cache.has(key):
 		return cache[key]
-	var pixels = (load(NPC_FILES[variant]) as Texture2D).get_image()
+	var loaded = load(NPC_FILES[variant]) as Texture2D
+	if loaded == null:
+		# Arquivo ainda não importado (ex.: PNG fora do projeto): usa a
+		# oração do druida no lugar e avisa, em vez de quebrar o jogo.
+		push_error("plant_npc: imagem ausente: " + NPC_FILES[variant])
+		return prayer(0)
+	var pixels = loaded.get_image()
 	_clean_alpha(pixels)
 	return _remember(key, pixels)
 
