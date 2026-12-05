@@ -87,6 +87,20 @@ func _run() -> void:
 	var player = game.world.player
 	check(player.is_on_floor(), "o druida nasce sobre o chão do santuário")
 
+	# --- chão visível e fundo erguido ------------------------------------------
+	# O terreno desenha o solo no nível dos personagens (y 590) e o fundo
+	# fica 40px acima do centro, para a base da imagem não competir com o
+	# chão onde os NPCs pisam.
+	var terrain = null
+	var backdrop = null
+	for child in game.world.get_children():
+		if child.get_script() != null and child.get_script().resource_path == "res://scripts/terrain.gd":
+			terrain = child
+		if child is Sprite2D and child.texture != null and child.texture.resource_path == Sanctuary.BACKDROP:
+			backdrop = child
+	check(terrain != null and terrain.mode == "sanctuary", "o santuário tem o terreno com o chão visível")
+	check(backdrop != null and is_equal_approx(backdrop.position.y, 360.0 - Sanctuary.BACKDROP_LIFT), "o fundo do santuário fica erguido sobre o chão")
+
 	# --- falar com uma planta ---------------------------------------------------
 	player.position = Vector2(180, 590)
 	await frames(3)

@@ -113,10 +113,18 @@ func _ready() -> void:
 			# uniformemente até caber em 1280x720, mantendo o chão alinhado.
 			var fit = minf(1280.0 / backdrop_tex.get_width(), 720.0 / backdrop_tex.get_height())
 			backdrop.scale = Vector2.ONE * fit
-			backdrop.position = Vector2(640, 360)
+			backdrop.position = Vector2(640, 360 - Sanctuary.BACKDROP_LIFT)
 			backdrop.z_index = -5
 			backdrop.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			add_child(backdrop)
+		# Chão visível no nível dos personagens (y 590), com o mesmo
+		# desenho de solo da trilha (faixa de terra + grama). O terreno
+		# do santuário não usa o fundo próprio de terrain.gd.
+		var terrain = preload("res://scripts/terrain.gd").new()
+		terrain.mode = "sanctuary"
+		terrain.Level = Level
+		terrain.z_index = -4
+		add_child(terrain)
 		platforms = [Sanctuary.GROUND]
 		var lotus_tex = PixelArt.golden_lotus()
 		var lotus = Sprite2D.new()

@@ -27,15 +27,18 @@ func _ready() -> void:
 	soil.Level = Level
 	soil.z_index = -1
 	add_child(soil)
-	var background = Sprite2D.new()
-	background.texture = EnvironmentArt.background_world()
-	background.centered = false
-	background.scale = Vector2.ONE*4
-	background.region_enabled = true
-	background.region_rect = Rect2(0,0,(Level.WIDTH if mode == "trail" else 1280)/4.0,240)
-	background.texture_repeat = CanvasItem.TEXTURE_REPEAT_MIRROR
-	background.z_index = -2
-	add_child(background)
+	# No santuário o fundo é a imagem própria (ver world.gd): não desenha
+	# o fundo da trilha por cima dela, só o chão e o solo.
+	if mode != "sanctuary":
+		var background = Sprite2D.new()
+		background.texture = EnvironmentArt.background_world()
+		background.centered = false
+		background.scale = Vector2.ONE*4
+		background.region_enabled = true
+		background.region_rect = Rect2(0,0,(Level.WIDTH if mode == "trail" else 1280)/4.0,240)
+		background.texture_repeat = CanvasItem.TEXTURE_REPEAT_MIRROR
+		background.z_index = -2
+		add_child(background)
 
 func _draw() -> void:
 	if root_art == null:
