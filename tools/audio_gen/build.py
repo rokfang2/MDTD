@@ -34,6 +34,7 @@ MUSIC = [
     ("compose_fronteira.py", [], "musica_fronteira"), ("compose_fronteira.py", ["--perigo"], "fronteira_perigo"),
     ("compose_rede.py", [], "musica_rede"), ("compose_rede.py", ["--perigo"], "rede_perigo"),
     ("compose_cordyceps.py", [], "combate_cordyceps"), ("compose_cordyceps.py", ["--fase2"], "combate_cordyceps_fase2"),
+    ("compose_cordyceps_tenso.py", [], "combate_cordyceps_tenso"), ("compose_cordyceps_tenso.py", ["--fase2"], "combate_cordyceps_tenso_fase2"),
     ("compose_flor.py", [], "flor_sagrada_encontro"),
 ]
 

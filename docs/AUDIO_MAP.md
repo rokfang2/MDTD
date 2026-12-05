@@ -36,7 +36,7 @@ Entrega da ata de 27/10/2026, seção 4.1: **lista de sons por cenário e funç�
 | Galerias de Seiva | `musica_rede.ogg` (Ré frígio, 60 BPM, 96 s) | `rede_perigo.ogg` | `amb_galerias.ogg`: **goteiras com eco**, filete d'água, ronco | **caverna** (abaixo de y=400); raízes no caminho alto | **úmido** (alto: terra) |
 | Copas Antigas | Fronteira | idem | raízes | floresta | musgo |
 | Vestíbulo do Ninho | Rede | idem | `amb_ninho.ogg`: cliques de formiga, drone, batimento | raízes; **pisos baixos (y≥600) = caverna + goteiras** | terra / **úmido** embaixo |
-| Ninho do Cordyceps (arena) | `combate_cordyceps.ogg` (ré frígio dominante, 126 BPM, 61 s) | `combate_cordyceps_fase2.ogg` (fase II) | ninho | ninho | terra |
+| Ninho do Cordyceps (arena) | `combate_cordyceps_tenso.ogg` (ré frígio com trítono, 100 BPM, 77 s: batimento, clusters dissonantes, sem riser) | `combate_cordyceps_tenso_fase2.ogg` (fase II: coração dobra, pulso grave, rugido) | ninho | ninho | terra |
 | Encontro com flor sagrada | `flor_sagrada_encontro.ogg` (Dó lídio, 72 BPM, 53 s) | — | ninho | ninho | — |
 | Menu | `menu_principal_loop.ogg` (45,963 s, mesma duração do vídeo do menu) | — | — | — | — |
 
@@ -79,7 +79,7 @@ Em qualquer superfície, pisar sobre um galho (plataforma de raiz) troca o passo
 Os sons de presença são estes:
 - Entrada na arena: `cordyceps_rugido`.
 - Dor a cada 3 acertos: `cordyceps_dor`.
-- Fase II: `fase_dois` (no bus Telegraph) e a camada `combate_cordyceps_fase2`.
+- Fase II: `fase_dois` (no bus Telegraph) e a camada `combate_cordyceps_tenso_fase2`.
 - Colapso: `chefe_colapso` e `colapso_estalo` nas poses 2, 3 e 4.
 - Fim do colapso: `chefe_silencia`.
 - Fragmento surgindo: `flor_surge` com a trilha `flor`.

@@ -5,6 +5,7 @@ const AudioDirector = preload("res://scripts/audio_director.gd")
 const AudioCues = preload("res://scripts/audio_cues.gd")
 const OriginalMenu = preload("res://scenes/main_menu.tscn")
 const Intro = preload("res://scripts/intro.gd")
+const DialogFrame = preload("res://scripts/dialog_frame.gd")
 const SAVE_PATH = "user://progress.json"
 const CREAM = Color("f4e8ca")
 const MINT = Color("a5d9bc")
@@ -117,6 +118,22 @@ func _label(parent: Node, text: String, at: Vector2, size: int = 20, color: Colo
 		label.add_theme_constant_override("shadow_offset_y", 2)
 	if serif:
 		label.add_theme_font_override("font", title_font)
+	parent.add_child(label)
+	return label
+
+# Texto que quebra linha. O autowrap precisa ser ligado ANTES de definir o tamanho: sem ele a largura
+# mínima do Label é a do texto inteiro, e o Control ignora uma largura menor (o texto vazava da caixa).
+func _wrapped_label(parent: Node, text: String, at: Vector2, size: int, color: Color, box: Vector2) -> Label:
+	var label = Label.new()
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.clip_text = true
+	label.text = text
+	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_color_override("font_color", color)
+	label.add_theme_constant_override("line_spacing", 5)
+	label.custom_minimum_size = Vector2(box.x, 0)
+	label.position = at
+	label.size = box
 	parent.add_child(label)
 	return label
 
@@ -338,17 +355,18 @@ func show_notice(message: String, duration: float = 3.0) -> void:
 		notice_label.text = message
 		notice_time = duration
 
-func _overlay(title: String, subtitle: String) -> void:
+func _overlay(title: String, subtitle: String, accent: Color = DialogFrame.MOSS) -> void:
 	_clear(ui)
 	var shade = ColorRect.new()
 	shade.color = Color(0.015, 0.035, 0.05, 0.83)
 	shade.size = Vector2(1280, 720)
 	ui.add_child(shade)
-	_panel(ui, Rect2(300, 160, 680, 410), Color("10222a"))
+	var frame = DialogFrame.new()
+	frame.setup(Rect2(300, 160, 680, 410), accent)
+	ui.add_child(frame)
 	_label(ui, title, Vector2(344, 198), 36, CREAM, 600, true)
-	var description = _label(ui, subtitle, Vector2(347, 266), 19, Color("c0d1c3"), 580)
-	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	description.size.y = 160
+	# O texto quebra linha dentro da caixa: 580 px de largura, entre as margens de 47 px.
+	_wrapped_label(ui, subtitle, Vector2(347, 266), 19, Color("c0d1c3"), Vector2(586, 150))
 
 func show_pause() -> void:
 	state = "paused"
@@ -386,7 +404,7 @@ func _death() -> void:
 	state = "dead"
 	world.process_mode = Node.PROCESS_MODE_DISABLED
 	audio.on_player_death()
-	_overlay("A luz ainda se lembra", "O corpo se desfaz. A lótus fechada guarda o que resta.\n\nRenasça na última luz onde você orou. As memórias permanecem.")
+	_overlay("A luz ainda se lembra", "O corpo se desfaz. A lótus fechada guarda o que resta.\n\nRenasça na última luz onde você orou. As memórias permanecem.", Color("b5652c"))
 	_button(ui, "Renascer na luz", Vector2(347, 445), _respawn, true, 330).grab_focus()
 	_button(ui, "Menu", Vector2(697, 445), show_menu, false, 205)
 
@@ -401,12 +419,12 @@ func _victory() -> void:
 	state = "victory"
 	world.process_mode = Node.PROCESS_MODE_DISABLED
 	var blessing = "Calêndula adquirida. Use F para curar a dormência do dash.\n\nA gema laranja encontra seu lugar no amuleto. A luz dos olhos vacila. O que ele estava protegendo?"
-	_overlay("O primeiro fragmento", blessing)
+	_overlay("O primeiro fragmento", blessing, Color("c9a227"))
 	# Bênção da flor sagrada: a flor fala com voz própria sobre a trilha do encontro.
 	audio.set_focus("blessing")
 	audio.play("bencao_calendula")
 	audio.speak("flor", blessing, 7)
-	_label(ui, "FIM DA PRIMEIRA FATIA JOGÁVEL  ·  1 de 5 confrontos", Vector2(347, 398), 13, MINT, 590)
+	_label(ui, "FIM DA PRIMEIRA FATIA JOGÁVEL  ·  1 de 5 confrontos", Vector2(347, 422), 13, MINT, 590)
 	_button(ui, "Testar a Calêndula · repetir luta", Vector2(347, 460), func(): start_world("arena"), true, 390).grab_focus()
 	_button(ui, "Menu", Vector2(753, 460), show_menu, false, 150)
 
