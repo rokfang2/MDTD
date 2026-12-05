@@ -83,11 +83,9 @@ func _physics_process(dt: float) -> void:
 				tell_duration = ([1.05,0.95,1.2,0.9] if phase == 1 else [0.8,0.8,1.05,0.72])[pattern]
 				timer = tell_duration
 				tell_started.emit(pattern, tell_duration)
-				match pattern:
-					0: cue.emit("RAÍZES EMERGINDO  ·  pule sobre a marca laranja")
-					1: cue.emit("ESPOROS DORMENTES  ·  desvie das esferas azuis")
-					2: cue.emit("PULSO DA REDE  ·  salte ou use dash para evitar a inversão")
-					3: cue.emit("MANDÍBULAS  ·  pule ou use dash para atravessar a investida")
+				# Sem texto descritivo do golpe: o aviso continua sendo o
+				# visual (marca laranja, arco de preparo) e o sonoro
+				# (tell_started -> Telegraph). Nada é narrado em texto.
 			"tell":
 				state = "strike"
 				timer = STRIKE_DURATION
@@ -95,7 +93,8 @@ func _physics_process(dt: float) -> void:
 			"strike":
 				state = "recover"
 				timer = 1.25 if phase == 1 else 1.0
-				cue.emit("A guarda está aberta. Aproxime-se e ataque.")
+				# Sem "a guarda está aberta": a recuperação do chefe já é
+				# visível no sprite e na pausa entre os golpes.
 	if state == "strike" and pattern == 3:
 		position.x = move_toward(position.x,charge_goal,dt*(680 if phase == 1 else 800))
 	queue_redraw()
@@ -117,7 +116,8 @@ func receive_hit(amount: int) -> void:
 		state = "phase_shift"
 		timer = 0.9
 		phase_changed.emit()
-		cue.emit("FASE II  ·  o micélio se rompe. Prepare-se.")
+		# Sem anúncio de fase II em texto: a mudança de fase continua
+		# visível (sprite lilás, estalos, som "fase_dois").
 	queue_redraw()
 
 func _tick_death(dt: float) -> void:

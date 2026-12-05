@@ -26,6 +26,12 @@ func _run() -> void:
 	await process_frame
 	await snap("01_menu")
 	game.new_game()
+	await snap("02_santuario")
+	game.world.player.position = Vector2(1220, 590)
+	await create_timer(0.1).timeout
+	Input.action_press("interact")
+	await create_timer(0.2).timeout
+	Input.action_release("interact")
 	await snap("02_trail")
 	game.world.player.restore(Vector2(1490, 506))
 	game.world.player.invulnerable = 0

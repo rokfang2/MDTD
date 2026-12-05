@@ -174,6 +174,27 @@ static func insect(flying: bool = false, frame: int = 0, spitter: bool = false) 
 static func prayer(frame: int = 0) -> Texture2D:
 	return motion("pray",frame)
 
+# Plantas do santuário: invocadoras-planta inspiradas na referência do
+# usuário (Sadida, Wakfu) — cabelo/folhagem verde, roupa de folhas, pele
+# marrom — mas com desenho próprio, ajoelhadas em oração. Dois modelos:
+# 0 = a de cabelo comprido com flor branca; 1 = o robusto de juba de folhas.
+const NPC_FILES = ["res://assets/textures/npc_planta_fem.png", "res://assets/textures/npc_planta_masc.png"]
+
+static func plant_npc(variant: int) -> Texture2D:
+	variant = posmod(variant, NPC_FILES.size())
+	var key = "plant_npc_%d" % variant
+	if cache.has(key):
+		return cache[key]
+	var loaded = load(NPC_FILES[variant]) as Texture2D
+	if loaded == null:
+		# Arquivo ainda não importado (ex.: PNG fora do projeto): usa a
+		# oração do druida no lugar e avisa, em vez de quebrar o jogo.
+		push_error("plant_npc: imagem ausente: " + NPC_FILES[variant])
+		return prayer(0)
+	var pixels = loaded.get_image()
+	_clean_alpha(pixels)
+	return _remember(key, pixels)
+
 static func _remember(key, pixels: Image, hero: bool = false) -> Texture2D:
 	if hero:
 		_simplify_hero(pixels)

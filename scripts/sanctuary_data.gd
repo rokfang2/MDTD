@@ -1,0 +1,27 @@
+extends RefCounted
+
+## Santuário do Lótus: onde o druida nasce.
+## Área inicial segura, anterior à primeira fase. O druida surge da lótus
+## dourada no centro, cercado pelas plantas que oraram por ele; andar para
+## a direita e interagir na luz da saída leva direto à trilha (fase 1).
+## A cidade inicial entra aqui depois, entre o santuário e a trilha.
+## As falas das plantas não revelam a verdade da Rede (ver GDD §2.2): para
+## elas, os fungos são a praga e a lótus é a última esperança.
+## Aparência (variant): 0 = invocadora de cabelo comprido com flor branca,
+## 1 = invocador robusto de juba de folhas — inspirados na referência Sadida
+## do usuário, com desenho próprio. Os da esquerda olham para a direita e os
+## da direita olham para a esquerda, todos para a lótus do centro.
+
+const SPAWN = Vector2(640, 590)
+const LOTUS_POS = Vector2(640, 590)
+const EXIT_X = 1220.0
+const GROUND = Rect2(-50, 590, 1380, 200)
+const BACKDROP = "res://assets/textures/Santuário Florestal em Luz Dourada.png"
+
+const NPCS = [
+	{"x": 180.0, "flip": false, "variant": 0, "line": "Quando sair daqui, siga para a direita. A luz lembra o caminho."},
+	{"x": 300.0, "flip": true, "variant": 1, "line": "A luz não nos deixou. Ela só estava esperando você nascer."},
+	{"x": 450.0, "flip": false, "variant": 0, "line": "Oramos tanto que a lótus abriu os olhos."},
+	{"x": 840.0, "flip": false, "variant": 1, "line": "Leve uma pétala. É pouco, mas é tudo o que nos resta."},
+	{"x": 1010.0, "flip": true, "variant": 0, "line": "Lá fora, a floresta já não reconhece os próprios filhos."},
+]

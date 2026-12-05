@@ -6,6 +6,7 @@ const Art = preload("res://scripts/art.gd")
 const PixelArt = preload("res://scripts/pixel_art.gd")
 const AudioCues = preload("res://scripts/audio_cues.gd")
 signal entered_arena
+signal entered_trail
 signal checkpoint_activated(at: Vector2)
 signal memory_found(id: String, text: String)
 signal reward_claimed
@@ -16,6 +17,7 @@ var mode = "trail"
 # Fase conectável (capítulos em scripts/chapters.gd). A fase 1 usa os valores abaixo;
 # outras fases estendem este script e trocam os dados, o chefe e os textos antes de _ready.
 var Level = preload("res://scripts/level_data.gd")
+const Sanctuary = preload("res://scripts/sanctuary_data.gd")
 var boss_script = Guardian
 var boss_intro = "CORDYCEPS  ·  o hospedeiro da Rede"
 var boss_death_text = "O HOSPEDEIRO CEDE  ·  a Rede perde sua voz"
@@ -44,6 +46,7 @@ var shots: Array = []
 var hazards: Array = []
 var particles: Array = []
 var platforms: Array[Rect2] = []
+var sanctuary_npcs: Array = []
 var memories: Array[String] = []
 var checkpoint = Vector2(130, 490)
 var checkpoint_lit = false
@@ -97,6 +100,43 @@ func _ready() -> void:
 		branches = Level.branches()
 		for data in Level.ENEMIES:
 			enemies.append({"x":float(data[0]),"y":float(data[1]),"home":float(data[0]),"base_y":float(data[1]),"hp":24,"t":0.0,"kind":data[2],"state":"patrol","timer":1.0,"direction":-1.0,"flash":0.0,"aim":Vector2.ZERO,"moving":false,"tag":str(data[3]) if data.size() > 3 else ""})
+	elif mode == "sanctuary":
+		# Santuário do Lótus: a imagem do santuário como pano de fundo, chão
+		# plano, a lótus dourada no centro e as plantas ajoelhadas em volta.
+		var backdrop_tex = load(Sanctuary.BACKDROP) as Texture2D
+		if backdrop_tex == null:
+			push_error("santuario: imagem de fundo ausente: " + Sanctuary.BACKDROP)
+		else:
+			var backdrop = Sprite2D.new()
+			backdrop.texture = backdrop_tex
+			# A imagem pode ser maior que a tela (ex.: 1672x941): reduz
+			# uniformemente até caber em 1280x720, mantendo o chão alinhado.
+			var fit = minf(1280.0 / backdrop_tex.get_width(), 720.0 / backdrop_tex.get_height())
+			backdrop.scale = Vector2.ONE * fit
+			backdrop.position = Vector2(640, 360)
+			backdrop.z_index = -5
+			backdrop.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			add_child(backdrop)
+		platforms = [Sanctuary.GROUND]
+		var lotus_tex = PixelArt.golden_lotus()
+		var lotus = Sprite2D.new()
+		lotus.texture = lotus_tex
+		lotus.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		lotus.scale = Vector2.ONE * PixelArt.SCALE
+		lotus.position = PixelArt.floor_rect(lotus_tex, Sanctuary.LOTUS_POS).get_center()
+		lotus.z_index = 5
+		add_child(lotus)
+		for data in Sanctuary.NPCS:
+			var npc_tex = PixelArt.plant_npc(int(data["variant"]))
+			var npc = Sprite2D.new()
+			npc.texture = npc_tex
+			npc.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			npc.scale = Vector2.ONE * PixelArt.SCALE
+			npc.position = PixelArt.floor_rect(npc_tex, Vector2(float(data["x"]), 590)).get_center()
+			npc.flip_h = bool(data["flip"])
+			npc.z_index = 5
+			add_child(npc)
+			sanctuary_npcs.append({"x": float(data["x"]), "line": String(data["line"]), "variant": int(data["variant"])})
 	else:
 		var terrain = preload("res://scripts/terrain.gd").new()
 		terrain.mode = mode
@@ -119,7 +159,12 @@ func _ready() -> void:
 	player = Druid.new()
 	player.z_index = 10
 	player.has_fragment = flower
-	player.position = checkpoint if mode == "trail" else Vector2(220, 590)
+	if mode == "trail":
+		player.position = checkpoint
+	elif mode == "sanctuary":
+		player.position = Sanctuary.SPAWN
+	else:
+		player.position = Vector2(220, 590)
 	if mode == "trail" and checkpoint_lit:
 		# Renascimento (ou Continuar): a lótus guardada no ponto se abre.
 		lotus_state = "opening"
@@ -162,6 +207,11 @@ func _ready() -> void:
 
 func _setup_audio() -> void:
 	if audio == null:
+		return
+	if mode == "sanctuary":
+		# Santuário: música calma da flor, sem trilha de combate nem
+		# pistas posicionais da trilha.
+		audio.set_music("flor", 1.5)
 		return
 	audio.configure_level(Level, level_region_audio)
 	if mode == "trail":
@@ -254,6 +304,8 @@ func _physics_process(dt: float) -> void:
 		player.take_damage(5, player.position)
 	if mode == "trail":
 		_tick_trail(dt)
+	elif mode == "sanctuary":
+		_tick_sanctuary(dt)
 	else:
 		_tick_arena(dt)
 	_tick_shots(dt)
@@ -268,6 +320,19 @@ func _physics_process(dt: float) -> void:
 	if InputMap.has_action("lavanda") and Input.is_action_just_pressed("lavanda") and player.enabled:
 		use_lavanda()
 	queue_redraw()
+
+func _tick_sanctuary(_dt: float) -> void:
+	player.position.x = clampf(player.position.x, 25, 1255)
+	for npc in sanctuary_npcs:
+		if absf(player.position.x - float(npc["x"])) < 70 and player.is_on_floor():
+			prompt = "E  ·  ouvir a planta"
+			if Input.is_action_just_pressed("interact") and player.enabled:
+				toast.emit(String(npc["line"]))
+			return
+	if player.position.x >= Sanctuary.EXIT_X:
+		prompt = "E  ·  seguir para a trilha"
+		if Input.is_action_just_pressed("interact") and player.enabled:
+			entered_trail.emit()
 
 func _tick_trail(dt: float) -> void:
 	player.position.x = clampf(player.position.x, 25, Level.WIDTH - 25)
@@ -538,10 +603,10 @@ func _boss_attack(kind: String, target: Vector2, phase: int) -> void:
 			pulse_time = 0.65
 			if player.is_on_floor() and player.invulnerable <= 0:
 				player.inverted = 1.2 if phase == 1 else 1.6
-				toast.emit("CONTROLES INVERTIDOS  ·  esquerda ↔ direita")
+				# Sem texto: a inversão já aparece na linha de status do HUD.
 				sound.emit("controles_invertidos")
 			else:
-				toast.emit("PULSO EVITADO  ·  aproxime-se durante a recuperação")
+				# Sem "pulso evitado": a recuperação do chefe já é visível.
 				sound.emit("pulso_evitado")
 			hazards.append({"x": clampf(target.x, 80, 1170), "delay": 0.7, "life": 0.38, "width": 100.0, "hit": false})
 	sound.emit(AudioCues.BOSS_STRIKES.get(kind, "fase_dois"))
@@ -560,7 +625,7 @@ func _tick_shots(dt: float) -> void:
 			shot.life = 0
 			sound.emit("esporo_impacto")
 			sound.emit("dormencia_inicio")
-			toast.emit("DORMÊNCIA  ·  dash bloqueado por 1,7 s" + ("  ·  F para usar Calêndula" if flower else ""))
+			# Sem texto: a dormência já aparece na linha de status do HUD.
 	shots = shots.filter(func(s): return s.life > 0 and s.pos.x > -60 and s.pos.x < (Level.WIDTH + 60 if mode == "trail" else 1340))
 
 func _tick_hazards(dt: float) -> void:
@@ -663,6 +728,12 @@ func _draw() -> void:
 		for i in range(8):
 			var p = Vector2(Level.PORTAL_X, Level.PORTAL_Y-42) + Vector2(cos(i * PI / 7 + PI), sin(i * PI / 7 + PI)) * 52
 			draw_rect(Rect2(p.snapped(Vector2(4, 4)), Vector2(8, 12)), Color("58d7dd"))
+	elif mode == "sanctuary":
+		# Luz dourada da saída, à direita, e brilho sobre a lótus do nascimento.
+		for i in range(6):
+			var p = Vector2(Sanctuary.EXIT_X, 590 - 42) + Vector2(cos(i * PI / 5 + PI), sin(i * PI / 5 + PI)) * 40
+			draw_rect(Rect2(p.snapped(Vector2(4, 4)), Vector2(8, 12)), Color("ffd36a"))
+		_draw_pixel_gem(Sanctuary.LOTUS_POS + Vector2(0, -60), Color("ffeab0"))
 	else:
 		if cordyceps_tells and pulse_time > 0:
 			var reach = (1.0-pulse_time/0.65)*1350

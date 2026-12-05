@@ -169,7 +169,7 @@ func _enemy_audio(enemy: Dictionary, what: String) -> void:
 	if what == "tell" and enemy.get("tag", "") == "corista":
 		if not corista_taught:
 			corista_taught = true
-			toast.emit("O CORO MENTE  ·  o eco vem do lado errado; confie no brilho")
+			# Sem texto: o eco mentiroso já é audível e o brilho marca o lado real.
 		_lying_tell(cue, 0.65, real, true, -3.0, player.position.x)
 		return
 	super._enemy_audio(enemy, what)
@@ -276,10 +276,11 @@ func _boss_attack(kind: String, target: Vector2, phase: int) -> void:
 			shake = 6
 			var safe = boss.in_safe_zone(player.position.x) or not player.is_on_floor()
 			if safe or player.invulnerable > 0:
-				toast.emit("O CORO PASSOU  ·  aproxime-se enquanto ele respira")
+				# Sem texto: a recuperação do coro já é visível no chefe.
+				pass
 			else:
 				player.take_damage(2, boss.position)
-				toast.emit("A CALMA ERA FALSA  ·  procure a luz dourada ou pule no pulso")
+				# Sem texto: a luz dourada segura já é visível no chão.
 	if kind != "salto":
 		sound.emit(AudioCues.PART3_STRIKES.get(kind, "fase_dois"))
 

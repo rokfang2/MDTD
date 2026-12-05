@@ -98,10 +98,12 @@ theme_override_colors/font_outline_color = Color(0.21, 0.10814999, 0.006299994, 
 theme_override_constants/shadow_outline_size = 1
 theme_override_constants/outline_size = 18
 theme_override_fonts/normal_font = ExtResource("2_48xlc")
+theme_override_fonts/bold_font = ExtResource("3_ce3w2")
 theme_override_font_sizes/normal_font_size = 40
 bbcode_enabled = true
-text = "[color=#643500]Mushrooms[/color] 
-[color=#4caf50]Deserve to Die[/color]"
+text = "[color=#b5a7dc][b]Mushrooms[/b][/color] 
+[color=#4caf50]Deserve to Die[/color] 
+[color=#c0d1c3][font_size=16][b]Two kingdoms. One soil.[/b][/font_size][/color]"
 fit_content = true
 tab_size = 20
 horizontal_alignment = 1

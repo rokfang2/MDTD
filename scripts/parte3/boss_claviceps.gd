@@ -117,7 +117,7 @@ func _physics_process(dt: float) -> void:
 					position = Vector2(leap_goal, 590)
 				state = "recover"
 				timer = 1.2 if phase == 1 else 1.0
-				cue.emit("O coro respira. Aproxime-se e ataque.")
+				# Sem "o coro respira": a recuperação já é visível no sprite.
 	if state == "strike" and kind() == "salto":
 		var t = clampf(1.0 - timer / LEAP_DURATION, 0, 1)
 		position = Vector2(lerpf(leap_from, leap_goal, t), 590 - sin(t * PI) * LEAP_HEIGHT)
@@ -131,8 +131,11 @@ func _begin_tell() -> void:
 	timer = tell_duration
 	sprite.flip_h = target.x > position.x
 	match kind():
+		# Sem texto descritivo dos golpes: o aviso continua sendo o visual
+		# (arco lilás de preparo, marcas, sombra do pouso) e o sonoro
+		# (tell_started -> Telegraph). Nada é narrado em texto.
 		"coro":
-			cue.emit("CORO  ·  ondas no chão: pule cada uma")
+			pass
 		"chuva":
 			rain_xs.clear()
 			var count = 5 if phase == 1 else 7
@@ -140,26 +143,19 @@ func _begin_tell() -> void:
 			var center = clampf(target.x + rng.randf_range(-40, 40), 80 + spacing * (count - 1) * 0.5, 1200 - spacing * (count - 1) * 0.5)
 			for i in range(count):
 				rain_xs.append(roundf(center + (i - (count - 1) * 0.5) * spacing))
-			cue.emit("CHUVA DE ESPORÃO  ·  saia das marcas lilás")
 		"ceifa":
 			# A foice nasce na borda mais distante do druida: há tempo de ver o pulso e pular.
 			sweep_from = -1 if target.x > 640 else 1
-			if phase == 1:
-				cue.emit("CEIFA  ·  pule a foice rasteira")
-			else:
-				cue.emit("CEIFA  ·  o canto mente: siga o pulso de luz")
 		"salto":
 			leap_from = position.x
 			leap_goal = clampf(target.x, 160, 1120)
 			if absf(leap_goal - leap_from) < 200:
 				leap_goal = clampf(leap_from + (300 if leap_from < 640 else -300), 160, 1120)
-			cue.emit("SALTO  ·  saia da sombra e pule a onda do pouso")
 		"grande_coro":
 			safe_xs.clear()
 			var first = rng.randf_range(140, 560)
 			safe_xs.append(roundf(first))
 			safe_xs.append(roundf(clampf(first + rng.randf_range(380, 560), 640, 1150)))
-			cue.emit("GRANDE CORO  ·  a calma é falsa: luz dourada ou salto no pulso")
 	tell_started.emit(pattern, tell_duration)
 
 ## Zona segura do grande coro: o druida resiste se estiver numa luz dourada.
@@ -190,7 +186,8 @@ func receive_hit(amount: int) -> void:
 			position = Vector2(leap_goal, 590)
 		pattern = -1
 		phase_changed.emit()
-		cue.emit("FASE II  ·  o coro desafina. O som pode mentir; a luz, não.")
+		# Sem anúncio de fase II em texto: a mudança continua visível
+		# (sprite lilás, estalos, som "fase_dois").
 	queue_redraw()
 
 func _tick_death(dt: float) -> void:
