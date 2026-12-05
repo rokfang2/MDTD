@@ -53,7 +53,23 @@ func _run() -> void:
 	var fem = PixelArt.plant_npc(0)
 	var masc = PixelArt.plant_npc(1)
 	check(fem != null and masc != null and fem != masc, "os dois modelos de NPC têm sprites diferentes")
-	check(fem.get_width() > 0 and fem.get_height() == 40 and masc.get_height() == 40, "os sprites dos NPCs têm a altura do druida")
+	# Contorno preto de 1 px nativo, como no druida e nos inimigos: cada
+	# sprite ganha 1 px de margem em cada lado e o contorno vira 100f29 na
+	# quantização da paleta (o "preto" do jogo).
+	var raw_fem = load("res://assets/textures/npc_planta_fem.png") as Texture2D
+	var raw_masc = load("res://assets/textures/npc_planta_masc.png") as Texture2D
+	check(fem.get_width() == raw_fem.get_width() + 2 and fem.get_height() == raw_fem.get_height() + 2 and masc.get_width() == raw_masc.get_width() + 2 and masc.get_height() == raw_masc.get_height() + 2, "os sprites dos NPCs têm 1 px de margem para o contorno")
+	var outline_ok = true
+	for variant in [0, 1]:
+		var img = PixelArt.plant_npc(variant).get_image()
+		var dark = 0
+		for y in range(img.get_height()):
+			for x in range(img.get_width()):
+				if img.get_pixel(x, y) == Color("100f29"):
+					dark += 1
+		if dark < 40:
+			outline_ok = false
+	check(outline_ok, "as plantas têm contorno preto em volta, como o druida e os inimigos")
 	check(Sanctuary.SPAWN == Sanctuary.LOTUS_POS, "o druida nasce sobre a lótus dourada")
 	check(Sanctuary.EXIT_X > Sanctuary.LOTUS_POS.x, "a saída do santuário fica à direita da lótus")
 	check(ResourceLoader.exists(Sanctuary.BACKDROP), "a imagem do santuário existe")

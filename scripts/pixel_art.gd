@@ -193,7 +193,31 @@ static func plant_npc(variant: int) -> Texture2D:
 		return prayer(0)
 	var pixels = loaded.get_image()
 	_clean_alpha(pixels)
+	pixels = _outline(pixels)
 	return _remember(key, pixels)
+
+# Contorno de 1 px nativo ao redor da silhueta, como o do druida e dos
+# inimigos: a imagem ganha 1 px de margem em cada lado e os pixels
+# transparentes vizinhos ao corpo viram preto. A quantização da paleta
+# transforma o preto em 100f29, o "preto" do jogo.
+static func _outline(pixels: Image) -> Image:
+	var w = pixels.get_width()
+	var h = pixels.get_height()
+	var expanded = Image.create(w + 2, h + 2, false, Image.FORMAT_RGBA8)
+	expanded.blit_rect(pixels, Rect2i(0, 0, w, h), Vector2i(1, 1))
+	var edge: Array[Vector2i] = []
+	for y in range(expanded.get_height()):
+		for x in range(expanded.get_width()):
+			if expanded.get_pixel(x, y).a >= 0.5:
+				continue
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var n = Vector2i(x, y) + d
+				if n.x >= 0 and n.x < expanded.get_width() and n.y >= 0 and n.y < expanded.get_height() and expanded.get_pixel(n.x, n.y).a >= 0.5:
+					edge.append(Vector2i(x, y))
+					break
+	for p in edge:
+		expanded.set_pixel(p.x, p.y, Color.BLACK)
+	return expanded
 
 static func _remember(key, pixels: Image, hero: bool = false) -> Texture2D:
 	if hero:
