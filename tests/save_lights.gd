@@ -33,7 +33,18 @@ func reset(at: Vector2) -> void:
 	player.restore(at)
 	await frames(8)
 
-func pray_at(lotus: Vector2) -> void:
+func pray_at(room_id: String, lotus: Vector2) -> void:
+	if game.room_id != room_id:
+		game.start_room(room_id, lotus + Vector2(-40,0), 1.0)
+		world = game.world
+		player = world.player
+		world.enemies.clear()
+		await frames(8)
+		# Renascimento na lótus: esperar a abertura terminar antes de orar.
+		var waited = 0
+		while not player.enabled and waited < 150:
+			await frames(1)
+			waited += 1
 	await reset(lotus + Vector2(-40,0))
 	player.hp = 2
 	Input.action_press("interact")
@@ -115,13 +126,16 @@ func _run() -> void:
 	world.enemies.clear()
 	check(world.RAY_ALPHA < 1.0 and world.RAY_ALPHA > 0.3, "raios são um pouco transparentes (%s)" % world.RAY_ALPHA)
 	check(world.lotus_state == "none", "jornada nova: nenhuma lótus antes da primeira oração")
-	for i in range(Level.LOTUSES.size()):
-		var rect = PixelArt.light_ray_rect(i % PixelArt.RAY_FILES.size(), Level.LOTUSES[i])
-		check(rect.position.y <= 0.0 and rect.end.y >= Level.LOTUSES[i].y - 10.0 and rect.position.x < Level.LOTUSES[i].x and rect.end.x > Level.LOTUSES[i].x, "raio %d desce do topo da tela até o ponto de oração" % i)
+	var lotuses = Level.all_lotuses()
+	for i in range(lotuses.size()):
+		var at = lotuses[i]["pos"]
+		var rect = PixelArt.light_ray_rect(i % PixelArt.RAY_FILES.size(), at)
+		check(rect.position.y <= 0.0 and rect.end.y >= at.y - 10.0 and rect.position.x < at.x and rect.end.x > at.x, "raio %d desce do topo da tela até o ponto de oração" % i)
 
 	# --- orar: nasce a lótus fechada -----------------------------------------
-	var first = Level.LOTUSES[0]
-	await pray_at(first)
+	var first = lotuses[0]["pos"]
+	var first_room = String(lotuses[0]["room"])
+	await pray_at(first_room, first)
 	check(world.praying and world.lotus_state == "none", "durante a oração ainda não há lótus")
 	await frames(90)
 	check(not world.praying and world.lotus_state == "closed" and world.lotus_at == first and world.lotus_frame() == 0, "oração concluída gera a lótus branca fechada no ponto")
@@ -162,16 +176,20 @@ func _run() -> void:
 	check(not world.respawn_hold and player.visible and player.enabled, "no último quadro o druida aparece e volta a ser controlável")
 
 	# --- orar de novo fecha; outro raio move a lótus --------------------------
-	await pray_at(first)
+	await pray_at(first_room, first)
 	await frames(90)
 	check(world.lotus_state == "closed" and world.lotus_frame() == 0, "orar de novo no mesmo raio fecha a lótus outra vez")
-	var second = Level.LOTUSES[1]
-	await pray_at(second)
+	var second = lotuses[1]["pos"]
+	var second_room = String(lotuses[1]["room"])
+	await pray_at(second_room, second)
 	await frames(90)
-	check(world.lotus_state == "closed" and world.lotus_at == second and world.checkpoint == second, "orar em outro raio leva a lótus fechada para lá")
+	check(world.lotus_state == "closed" and world.lotus_at == second and world.checkpoint == second and game.checkpoint_room == second_room, "orar em outro raio leva a lótus fechada para lá")
 
 	# --- sem ponto ativo: nada abre -------------------------------------------
 	game.checkpoint = Vector2(130,490)
+	game.checkpoint_room = "entrada"
+	game.checkpoint_lit = false
+	game.room_id = "entrada"
 	game.start_world("trail")
 	await frames(130)
 	check(game.world.lotus_state == "none" and not game.world.checkpoint_lit, "nascer no início, sem oração, não cria lótus")

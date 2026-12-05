@@ -361,14 +361,20 @@ func set_sensory(is_inverted: bool, is_numb: bool) -> void:
 # Fase atual (configure_level). A fase 1 usa Level e Cues.REGION_AUDIO; outras fases trocam os dois.
 var level_data = Level
 var region_audio: Array = Cues.REGION_AUDIO
+# Sala atual da fase 1: quando >= 0, a zona sonora vem da região da sala,
+# não da posição global em x (o mapa de salas não tem x global).
+var room_region = -1
 
 func configure_level(level_script, profiles: Array) -> void:
 	level_data = level_script
 	region_audio = profiles
+	room_region = -1
 
 ## Zona sonora na fase atual. Para a fase 1 equivale a zone_at.
 func zone_for(pos: Vector2) -> Dictionary:
 	if level_data == Level:
+		if room_region >= 0:
+			return zone_at_index(room_region, pos)
 		return zone_at(pos)
 	var index = 0
 	for i in range(level_data.REGIONS.size()):
@@ -387,6 +393,9 @@ static func zone_at(pos: Vector2) -> Dictionary:
 	for i in range(Level.REGIONS.size()):
 		if pos.x >= float(Level.REGIONS[i]["start"]):
 			index = i
+	return zone_at_index(index, pos)
+
+static func zone_at_index(index: int, pos: Vector2) -> Dictionary:
 	var base: Dictionary = Cues.REGION_AUDIO[index]
 	var zone = {"music": base["music"], "ambience": base["ambience"], "surface": base["surface"], "space": base["space"], "region": index}
 	if index == 3 and pos.y < 400.0:

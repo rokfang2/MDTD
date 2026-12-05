@@ -2,6 +2,7 @@ extends Node2D
 var Level = preload("res://scripts/level_data.gd")
 const Atlas = preload("res://scripts/style_atlas.gd")
 var mode = "trail"
+var room: Dictionary = {}
 var texture: Texture2D
 
 func _ready() -> void:
@@ -15,8 +16,8 @@ func _ready() -> void:
 
 func _draw() -> void:
 	var ground: Array[Rect2] = []
-	if mode == "trail":
-		ground = Level.ground()
+	if mode == "trail" and not room.is_empty():
+		ground.assign(room["ground"])
 	else:
 		ground.append(Rect2(-50,590,1380,260))
 	var chain: Array[Rect2] = []

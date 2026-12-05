@@ -130,6 +130,7 @@ func _run() -> void:
 	game.continue_game()
 	await frames(2)
 	check(game.state == "playing" and game.intro == null, "Continuar vai direto ao jogo, sem introdução")
+	check(game.checkpoint == Vector2(700, 450) and game.room_id == "ponte", "save do mapa linear antigo encaixa na lótus da ponte")
 
 	game.persist_progress = false
 	game.queue_free()

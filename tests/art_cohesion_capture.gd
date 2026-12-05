@@ -27,13 +27,16 @@ func snap(label: String) -> void:
 	trace.flush()
 	print("CAPTURE: ",label," ",position)
 
-func place(at: Vector2) -> void:
+func place(room_id: String, at: Vector2) -> void:
+	if world.mode == "trail" and game.room_id != room_id:
+		game.start_room(room_id, at, 1.0)
+		world = game.world
 	world.player.restore(at)
 	world.player.invulnerable = 100
 	world.player.facing = 1
 	world.shots.clear()
 	world.hazards.clear()
-	world.camera_target = clampf(at.x,640,world.Level.WIDTH-640) if world.mode == "trail" else 640.0
+	world.camera_target = clampf(at.x,640,world._world_width()-640) if world.mode == "trail" else 640.0
 	world.camera_target_y = clampf(at.y-210,360,480) if world.mode == "trail" else 360.0
 	await frames(8)
 
@@ -61,7 +64,7 @@ func _run() -> void:
 	game.start_world("trail")
 	world = game.world
 	world.sound.disconnect(game.play_sound)
-	await place(Vector2(1770,506))
+	await place("ponte", Vector2(1100,506))
 	await snap("17_trail_idle")
 	Input.action_press("right")
 	for i in range(4):
@@ -74,7 +77,7 @@ func _run() -> void:
 	await snap("19_horizontal_attack")
 	Input.action_release("attack")
 	await frames(20)
-	await place(Vector2(1435,506))
+	await place("ponte", Vector2(660,450))
 	Input.action_press("interact")
 	await frames(2)
 	Input.action_release("interact")
@@ -85,7 +88,7 @@ func _run() -> void:
 	world = game.world
 	world.sound.disconnect(game.play_sound)
 	world.boss.active = false
-	await place(Vector2(550,590))
+	await place("", Vector2(550,590))
 	await snap("21_arena")
 	Input.action_press("attack")
 	await frames(5)

@@ -27,6 +27,10 @@ var clock = 0.0
 var save_data: Dictionary = {}
 var checkpoint = Vector2(130, 490)
 var memories: Array[String] = []
+# Sala atual da fase 1 e sala do checkpoint (o save guarda as duas).
+var room_id = "entrada"
+var checkpoint_room = "entrada"
+var checkpoint_lit = false
 var flower = false
 # Capítulo atual (scripts/chapters.gd) e flor da parte 3.
 var chapter = 1
@@ -248,6 +252,9 @@ func show_controls() -> void:
 func new_game() -> void:
 	chapter = Chapters.ORDER[0]
 	checkpoint = Chapters.data(chapter).start
+	room_id = "entrada"
+	checkpoint_room = "entrada"
+	checkpoint_lit = false
 	memories.clear()
 	flower = false
 	lavanda = false
@@ -260,6 +267,9 @@ func start_travel(id: int) -> void:
 	var leaving = chapter
 	chapter = id
 	checkpoint = Chapters.data(id).start
+	room_id = "entrada"
+	checkpoint_room = "entrada"
+	checkpoint_lit = false
 	_write_save()
 	if world != null and is_instance_valid(world):
 		remove_child(world)
@@ -292,6 +302,9 @@ func _remove_travel() -> void:
 func start_chapter(id: int) -> void:
 	chapter = id
 	checkpoint = Chapters.data(id).start
+	room_id = "entrada"
+	checkpoint_room = "entrada"
+	checkpoint_lit = false
 	_write_save()
 	start_world("trail")
 	audio.play("lotus_renascimento")
@@ -306,18 +319,83 @@ func continue_game() -> void:
 	# Saves antigos não têm capítulo: são da parte 1.
 	var saved_chapter = int(save_data.get("chapter", 1))
 	chapter = saved_chapter if Chapters.has(saved_chapter) else 1
-	# Parte 3+: um ponto salvo que não é mais um foco de luz (layout mudou) vai para o mais próximo.
-	var lotuses: Array = load(Chapters.data(chapter).level).LOTUSES
-	if chapter != 1 and checkpoint.distance_to(Chapters.data(chapter).start) > 1.0 and not lotuses.has(checkpoint):
-		var nearest = lotuses[0]
-		for at in lotuses:
-			if at.distance_to(checkpoint) < nearest.distance_to(checkpoint):
-				nearest = at
-		checkpoint = nearest
+	# Sem o campo novo, um checkpoint diferente do início é uma lótus.
+	checkpoint_lit = bool(save_data.get("checkpoint_lit", checkpoint.distance_to(Chapters.data(chapter).start) > 1.0))
+	if chapter == 1:
+		# Sala do checkpoint salva; saves do mapa linear antigo caem na
+		# lótus da sala correspondente à lótus antiga mais próxima.
+		var lotuses: Array = load(Chapters.data(1).level).all_lotuses()
+		checkpoint_room = str(save_data.get("room", ""))
+		var valid = false
+		for entry in lotuses:
+			if checkpoint_room == entry["room"] and checkpoint == entry["pos"]:
+				valid = true
+		if not valid:
+			if checkpoint.distance_to(Chapters.data(1).start) > 1.0:
+				var old_lotuses = [1490.0, 5310.0, 8470.0]
+				var best = 0
+				for i in range(old_lotuses.size()):
+					if absf(checkpoint.x - old_lotuses[i]) < absf(checkpoint.x - old_lotuses[best]):
+						best = i
+				checkpoint = lotuses[best]["pos"]
+				checkpoint_room = lotuses[best]["room"]
+			else:
+				checkpoint_room = "entrada"
+		room_id = checkpoint_room
+	elif chapter != 1:
+		# Parte 3+: um ponto salvo que não é mais um foco de luz (layout mudou) vai para o mais próximo.
+		var lotuses: Array = load(Chapters.data(chapter).level).LOTUSES
+		if checkpoint.distance_to(Chapters.data(chapter).start) > 1.0 and not lotuses.has(checkpoint):
+			var nearest = lotuses[0]
+			for at in lotuses:
+				if at.distance_to(checkpoint) < nearest.distance_to(checkpoint):
+					nearest = at
+			checkpoint = nearest
 	start_world("trail")
 	audio.play("lotus_renascimento")
 
 func start_world(mode: String) -> void:
+	_create_world(mode)
+
+# Transição de sala: reconstrói o mundo na sala de destino, com o druida
+# entrando pelo lado da saída (esquerda ao avançar, direita ao voltar).
+func start_room(id: String, spawn: Vector2, facing: float = 1.0) -> void:
+	room_id = id
+	_create_world("trail", spawn, true, facing)
+
+func _on_room_exited(exit: Dictionary) -> void:
+	if state != "playing" or world == null or not is_instance_valid(world):
+		return
+	state = "transition"
+	world.process_mode = Node.PROCESS_MODE_DISABLED
+	# Fade de saída sobre o HUD (filho de layer, não de ui, para _clear não removê-lo).
+	var fade = ColorRect.new()
+	fade.color = Color(0, 0, 0, 0)
+	fade.size = Vector2(1280, 720)
+	layer.add_child(fade)
+	var tween = create_tween()
+	tween.tween_property(fade, "color:a", 1.0, 0.25)
+	await tween.finished
+	if not is_instance_valid(fade):
+		return
+	start_room(String(exit["to"]), exit["spawn"], float(exit.get("facing", 1.0)))
+	world.process_mode = Node.PROCESS_MODE_DISABLED
+	var tween2 = create_tween()
+	tween2.tween_property(fade, "color:a", 0.0, 0.25)
+	await tween2.finished
+	if is_instance_valid(world):
+		world.process_mode = Node.PROCESS_MODE_INHERIT
+	if is_instance_valid(fade):
+		fade.queue_free()
+	state = "playing"
+
+func _on_checkpoint_activated(at: Vector2) -> void:
+	checkpoint = at
+	checkpoint_room = room_id
+	checkpoint_lit = true
+	_write_save()
+
+func _create_world(mode: String, spawn: Vector2 = Vector2.ZERO, has_spawn: bool = false, facing: float = 1.0) -> void:
 	_remove_menu()
 	if world != null and is_instance_valid(world):
 		remove_child(world)
@@ -327,13 +405,20 @@ func start_world(mode: String) -> void:
 	world.mode = mode
 	world.audio = audio
 	world.checkpoint = checkpoint
-	world.checkpoint_lit = checkpoint.x > 1000
+	world.checkpoint_lit = checkpoint_lit
 	world.memories.assign(memories)
 	world.flower = flower
 	world.lavanda = lavanda
+	if mode == "trail" and chapter == 1:
+		world.room_id = room_id
+		world.checkpoint_room = checkpoint_room
+		world.spawn_point = spawn
+		world.has_spawn = has_spawn
+		world.spawn_facing = facing
 	world.entered_arena.connect(func(): start_world.call_deferred("arena"))
 	world.entered_trail.connect(func(): start_world.call_deferred("trail"))
-	world.checkpoint_activated.connect(func(at): checkpoint = at; _write_save())
+	world.room_exited.connect(_on_room_exited)
+	world.checkpoint_activated.connect(_on_checkpoint_activated)
 	world.memory_found.connect(_memory_found)
 	world.reward_claimed.connect(_victory)
 	world.toast.connect(show_notice)
@@ -407,9 +492,12 @@ func _build_hud(mode: String) -> void:
 func _update_hud(dt: float) -> void:
 	health_label.text = _health_text()
 	if world.mode == "trail":
-		for region in world.Level.REGIONS:
-			if world.player.position.x >= region.start:
-				region_label.text = region.name.to_upper()
+		if world.use_rooms and not world.room.is_empty():
+			region_label.text = String(world.room["name"]).to_upper()
+		else:
+			for region in world.Level.REGIONS:
+				if world.player.position.x >= region.start:
+					region_label.text = region.name.to_upper()
 	var status = ""
 	if world.player.numb > 0:
 		status += "DORMÊNCIA %.1fs   " % world.player.numb
@@ -492,10 +580,11 @@ func _memory_found(id: String, text: String) -> void:
 	audio.speak("seiva", parts[1], id.hash())
 	# Conta só as memórias desta fase (o save guarda as de todas).
 	var heard = 0
-	for item in world.Level.MEMORIES:
+	var phase_memories = world.all_memories()
+	for item in phase_memories:
 		if item.id in memories:
 			heard += 1
-	_label(ui, "PERCEPÇÃO  ·  %d / %d memórias escutadas" % [heard, world.Level.MEMORIES.size()], Vector2(347, 381), 14, MINT, 590)
+	_label(ui, "PERCEPÇÃO  ·  %d / %d memórias escutadas" % [heard, phase_memories.size()], Vector2(347, 381), 14, MINT, 590)
 	_button(ui, "Guardar a memória", Vector2(347, 470), resume_game, true, 330).grab_focus()
 
 func _death() -> void:
@@ -507,6 +596,7 @@ func _death() -> void:
 	_button(ui, "Menu", Vector2(697, 445), show_menu, false, 205)
 
 func _respawn() -> void:
+	room_id = checkpoint_room
 	start_world("trail")
 	audio.play("lotus_renascimento")
 
@@ -550,7 +640,7 @@ func _read_save() -> void:
 func _write_save() -> void:
 	if not persist_progress:
 		return
-	save_data = {"version": 1, "chapter": chapter, "checkpoint": [checkpoint.x, checkpoint.y], "memories": memories, "flower": flower, "lavanda": lavanda}
+	save_data = {"version": 1, "chapter": chapter, "checkpoint": [checkpoint.x, checkpoint.y], "room": checkpoint_room, "checkpoint_lit": checkpoint_lit, "memories": memories, "flower": flower, "lavanda": lavanda}
 	var file = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(save_data))

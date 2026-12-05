@@ -33,7 +33,7 @@ func _run() -> void:
 	await create_timer(0.2).timeout
 	Input.action_release("interact")
 	await snap("02_trail")
-	game.world.player.restore(Vector2(1490, 506))
+	game.start_room("ponte", Vector2(700, 450), 1.0)
 	game.world.player.invulnerable = 0
 	await snap("03_lotus")
 	game.show_pause()
@@ -70,32 +70,32 @@ func _run() -> void:
 	game.world.boss.receive_hit(game.world.boss.hp)
 	await snap("08_reward")
 	game.start_world("trail")
-	game.world.player.restore(Vector2(2700,360))
+	game.start_room("ponte", Vector2(900, 282), 1.0)
 	await snap("10_crossing")
 	game.world.map_open = true
 	await snap("11_routes_map")
 	game.world.map_open = false
-	game.world.player.restore(Vector2(5310,506))
+	game.start_room("galerias", Vector2(300, 578), 1.0)
 	await create_timer(0.1).timeout
-	game.world.activate_lotus(Vector2(5310,506))
+	game.world.activate_lotus(Vector2(300, 578))
 	await snap("12_prayer",0.6)
 	await create_timer(1).timeout
-	game.world.player.restore(Vector2(5500,278))
+	game.start_room("poco", Vector2(900, 278), 1.0)
 	await snap("13_upper_route")
-	game.world.player.restore(Vector2(2172,506))
+	game.start_room("ponte", Vector2(80, 506), 1.0)
 	await snap("16_connection_west",0.8)
-	game.world.player.restore(Vector2(4344,506))
+	game.start_room("galerias", Vector2(80, 506), 1.0)
 	await snap("17_connection_east",0.8)
-	game.world.player.restore(Vector2(1770,506))
+	game.start_room("ponte", Vector2(1000, 506), 1.0)
 	game.world.player.invulnerable = 100
 	await snap("18_scout_walk_a",0.6)
 	await snap("19_scout_walk_b",0.2)
-	game.world.player.restore(Vector2(5310,506))
+	game.start_room("galerias", Vector2(300, 578), 1.0)
 	await create_timer(0.1).timeout
-	game.world.activate_lotus(Vector2(5310,506))
+	game.world.activate_lotus(Vector2(300, 578))
 	await create_timer(0.35).timeout
 	game.world.process_mode = Node.PROCESS_MODE_DISABLED
-	game.world.camera.position = Vector2(5390,450)
+	game.world.camera.position = Vector2(380, 500)
 	game.world.camera.offset = Vector2.ZERO
 	game.hud.visible = false
 	game.ui.visible = false
@@ -106,12 +106,11 @@ func _run() -> void:
 	root.size = Vector2i(1280,720)
 	game.world.process_mode = Node.PROCESS_MODE_INHERIT
 	# Enquadramento 1:1 do conjunto para julgar densidade de pixels e encaixe.
-	game.start_world("trail")
-	game.world.player.restore(Vector2(1570, 506))
+	game.start_room("ponte", Vector2(1100, 506), 1.0)
 	game.world.player.invulnerable = 0
 	await create_timer(0.12).timeout
 	game.world.process_mode = Node.PROCESS_MODE_DISABLED
-	game.world.camera.position = Vector2(1580, 452)
+	game.world.camera.position = Vector2(1110, 452)
 	game.world.camera.offset = Vector2.ZERO
 	game.hud.visible = false
 	game.ui.visible = false

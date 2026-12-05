@@ -106,9 +106,34 @@ func _run() -> void:
 			lotus_signals += 1
 		elif loop_name == "mosca_zumbido":
 			fly_signals += 1
-	check(memory_signals == world.Level.MEMORIES.size(), "cada memória não ouvida tem pista sonora posicional (%d)" % memory_signals)
-	check(lotus_signals == world.Level.LOTUSES.size(), "cada lótus/foco de luz soa no mapa")
-	check(fly_signals == 3, "moscas zumbem posicionalmente")
+	# Sinais posicionais são por sala: a entrada tem 1 memória, nenhum lótus e nenhuma mosca.
+	check(memory_signals == 1, "cada memória não ouvida da sala tem pista sonora posicional (%d)" % memory_signals)
+	check(lotus_signals == 0, "entrada não tem lótus/foco de luz")
+	check(fly_signals == 0, "entrada não tem moscas")
+	# Nas galerias há 1 memória, 1 lótus e 1 mosca — todos com sinal próprio.
+	game.start_room("galerias", Vector2(200, 506), 1.0)
+	world = game.world
+	player = world.player
+	player.invulnerable = 999.0
+	await frames(8)
+	memory_signals = 0
+	lotus_signals = 0
+	fly_signals = 0
+	for node in world.find_children("*", "AudioStreamPlayer2D", true, false):
+		var loop_name = str(node.get_meta("mdtd_loop", ""))
+		if loop_name.begins_with("memoria_"):
+			memory_signals += 1
+		elif loop_name == "lotus_foco":
+			lotus_signals += 1
+		elif loop_name == "mosca_zumbido":
+			fly_signals += 1
+	check(memory_signals == 1 and lotus_signals == 1 and fly_signals == 1, "galerias: memória, lótus e mosca soam posicionalmente (%d/%d/%d)" % [memory_signals, lotus_signals, fly_signals])
+	# Volta à entrada para os passos e a perseguição.
+	game.start_room("entrada", Vector2(130, 490), 1.0)
+	world = game.world
+	player = world.player
+	player.invulnerable = 999.0
+	await frames(8)
 
 	# Passos pelos contatos reais da corrida + camada de perigo quando a formiga persegue.
 	audio.clear_history()
@@ -122,7 +147,10 @@ func _run() -> void:
 	check(audio.danger > 0.3, "camada de perigo entra gradualmente")
 
 	# Galerias de Seiva: troca de zona com histerese, eco de caverna e passos úmidos.
-	player.position = Vector2(7300, 650)
+	game.start_room("galerias", Vector2(1200, 650), 1.0)
+	world = game.world
+	player = world.player
+	player.invulnerable = 999.0
 	player.velocity = Vector2.ZERO
 	await frames(20)
 	check(audio.current_music != "rede", "troca de trilha espera a histerese (sem oscilar na fronteira)")
@@ -140,6 +168,9 @@ func _run() -> void:
 	check(zone_high["space"] == "raizes" and zone_high["surface"] == "terra", "caminho alto das galerias é seco")
 	var zone_tunnel = Director.zone_at(Vector2(11500, 610))
 	check(zone_tunnel["ambience"] == "galerias" and zone_tunnel["surface"] == "umido", "pisos baixos do vestíbulo soam como túnel úmido")
+	# Por sala: a zona vem da região da sala, não do x global.
+	var room_high = audio.zone_for(Vector2(1200, 278))
+	check(room_high["space"] == "raizes" and room_high["surface"] == "terra", "caminho alto das galerias é seco por sala")
 
 	# Tato: dash bloqueado pela dormência e distorção enquanto os controles estão invertidos.
 	audio.clear_history()
@@ -155,11 +186,14 @@ func _run() -> void:
 	check(not AudioServer.is_bus_effect_enabled(music_bus, 1), "distorção some ao fim da inversão")
 
 	# Lótus: plantar, canto que acompanha a oração, salvamento, revisita e interrupção.
-	player.position = Vector2(1450, 506)
+	game.start_room("ponte", Vector2(660, 450), 1.0)
+	world = game.world
+	player = world.player
+	player.invulnerable = 999.0
 	player.velocity = Vector2.ZERO
 	await frames(70)
 	audio.clear_history()
-	world.activate_lotus(Vector2(1490, 506))
+	world.activate_lotus(Vector2(700, 450))
 	await frames(2)
 	check(audio.heard("cue:lotus_plantar") and audio.heard("prayer:start"), "orar planta a raiz e inicia o canto")
 	await frames(45)
@@ -167,11 +201,11 @@ func _run() -> void:
 	await frames(50)
 	check(audio.heard("prayer:done") and audio.heard("cue:lotus_salvo"), "oração concluída toca o salvamento")
 	audio.clear_history()
-	world.activate_lotus(Vector2(1490, 506))
+	world.activate_lotus(Vector2(700, 450))
 	await frames(95)
 	check(audio.heard("cue:lotus_reafirmado") and not audio.heard("cue:lotus_salvo"), "revisitar o lótus ativo usa confirmação curta")
 	audio.clear_history()
-	world.activate_lotus(Vector2(1490, 506))
+	world.activate_lotus(Vector2(700, 450))
 	await frames(10)
 	player.invulnerable = 0
 	player.take_damage(1, player.position + Vector2(30, 0))
@@ -181,15 +215,15 @@ func _run() -> void:
 
 	# Memória: a pista some, a seiva fala e a trilha recua enquanto o texto está aberto.
 	await frames(30)
-	var memory = world.Level.MEMORIES[0]
-	player.position = memory.pos
+	var memory = world.room["memories"][0]
+	player.position = memory["pos"]
 	player.velocity = Vector2.ZERO
 	await frames(6)
 	audio.clear_history()
 	await tap("interact")
 	check(game.state == "memory" and audio.focus == "memory", "memória abre com foco de áudio")
 	check(audio.heard("cue:memoria_revelada") and audio.heard("speech:seiva") and audio.speaking(), "memória é falada com a voz da seiva")
-	check(not world.memory_emitters.has(memory.id), "pista sonora da memória ouvida é removida")
+	check(not world.memory_emitters.has(memory["id"]), "pista sonora da memória ouvida é removida")
 	await frames(20)
 	check(AudioServer.is_bus_effect_enabled(music_bus, 0), "trilha fica abafada durante a memória")
 	game.resume_game()

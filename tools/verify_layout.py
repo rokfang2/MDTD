@@ -1,20 +1,39 @@
 #!/usr/bin/env python3
-"""Verifica scripts/level_data.gd com a física do jogador (player.gd):
-SPEED 310, JUMP -620, GRAVITY 1800 (x1.35 caindo, x0.62 perto do ápice
-segurando o pulo), altura máxima de salto ~109px. Sem dash — igual aos
-testes, que atravessam só com pulo (o dash só dá margem extra).
-Simula travel_main (percurso principal, ida e volta) e walk_point (laços),
-e faz uma busca de alcance sobre todas as superfícies.
+"""Verifica scripts/level_data.gd (modelo de SALAS, estilo Hollow Knight)
+com a física do jogador (player.gd): SPEED 310, JUMP -620, GRAVITY 1800
+(x1.35 caindo, x0.62 perto do ápice segurando o pulo), altura máxima de
+salto ~109px. Sem dash — igual aos testes, que atravessam só com pulo
+(o dash só dá margem extra).
+Valida: o grafo de salas (conexo, cada transição nos dois sentidos,
+exatamente um ciclo, sala escondida e sala opcional), as regras estáticas
+de cada sala (cadeia de chão, galhos, apoios, distâncias), a travessia
+dentro de cada sala (percurso principal ida e volta, laços de rota alta
+nos dois sentidos, alcance de todas as superfícies) e as saídas por zona
+(poços e portas verticais).
 """
 import re, sys
-from dataclasses import dataclass
+from collections import deque
 
 SRC = "/home/hatch/workspace/mtdt-repo/scripts/level_data.gd"
 txt = open(SRC).read()
 
-def section(name):
-    m = re.search(name + r"\(\).*?return (.*?)(?:\n\n|\Z)", txt, re.S)
-    return m.group(1)
+# ---- parser do ROOMS ---------------------------------------------------------
+# Cada sala é um dicionário {...} de nível superior dentro de const ROOMS.
+m = re.search(r"const ROOMS = \[(.*)\n\]\n\nstatic func room", txt, re.S)
+body = m.group(1)
+rooms_raw = []
+depth = 0
+start = None
+for i, ch in enumerate(body):
+    if ch == "{":
+        if depth == 0:
+            start = i
+        depth += 1
+    elif ch == "}":
+        depth -= 1
+        if depth == 0 and start is not None:
+            rooms_raw.append(body[start:i + 1])
+            start = None
 
 def rects(s):
     return [(float(a), float(b), float(c), float(d))
@@ -23,101 +42,239 @@ def rects(s):
 def vecs(s):
     return [(float(a), float(b)) for a, b in re.findall(r"Vector2\(\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*\)", s)]
 
-ground = rects(section("ground"))
-branches = rects(section("branches"))
-lotuses = vecs(re.search(r"const LOTUSES = \[(.*?)\]", txt, re.S).group(1))
-enemies = [(float(a), float(b), c) for a, b, c in
-           re.findall(r"\[(\d+),(\d+),\"(\w+)\"\]", txt)]
-memories = [(i, float(x), float(y)) for i, x, y in
-            re.findall(r'"id":\s*"(\w+)",\s*"pos":\s*Vector2\(\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*\)', txt)]
-jumps_r = [float(v) for v in re.findall(r'"right":\[([^\]]*)\]', txt)[0].split(",")]
-jumps_l = [float(v) for v in re.findall(r'"left":\[([^\]]*)\]', txt)[0].split(",")]
-loops = []
-for m in re.finditer(r'"id":"(\w+)","memory":"(\w+)","points":\[([^\]]*)\]', txt):
-    loops.append((m.group(1), m.group(2), vecs(m.group(3))))
+def field(block, name, following):
+    """Texto do campo "name":[...] até o campo seguinte."""
+    mm = re.search(r'"%s":\[(.*?)\],\s*"%s"' % (name, following), block, re.S)
+    return mm.group(1) if mm else ""
 
-WIDTH = 13032.0
-PORTAL_X = 12966.0
+ROOMS = {}
+ORDER = []
+for block in rooms_raw:
+    rid = re.search(r'"id":"(\w+)"', block).group(1)
+    room = {
+        "id": rid,
+        "name": re.search(r'"name":"([^"]+)"', block).group(1),
+        "region": int(re.search(r'"region":(\d+)', block).group(1)),
+        "theme": re.search(r'"theme":"(\w+)"', block).group(1),
+        "width": float(re.search(r'"width":([\d.]+)', block).group(1)),
+        "bg": re.search(r'"bg":"([^"]+)"', block).group(1),
+        "platform_style": re.search(r'"platform_style":"(\w+)"', block).group(1),
+        "ground": rects(field(block, "ground", "branches")),
+        "branches": rects(field(block, "branches", "enemies")),
+        "enemies": [(float(a), float(b), c) for a, b, c in
+                    re.findall(r"\[(\d+),(\d+),\"(\w+)\"\]", field(block, "enemies", "memories"))],
+        "memories": [(i, float(x), float(y)) for i, x, y in
+                     re.findall(r'"id":\s*"(\w+)",\s*"pos":\s*Vector2\(\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*\)',
+                                field(block, "memories", "lotus"))],
+        "lotus": None,
+        "portal": re.search(r'"portal":(true|false)', block).group(1) == "true",
+        "exits": [],
+        "jumps_r": [],
+        "jumps_l": [],
+        "loops": [],
+        "map_rect": rects(re.search(r'"map_rect":(Rect2\([^)]*\))', block).group(1))[0],
+    }
+    lm = re.search(r'"lotus":(Vector2\([^)]*\)|null)', block)
+    if lm and lm.group(1) != "null":
+        room["lotus"] = vecs(lm.group(1))[0]
+    for em in re.finditer(r'\{"trigger":"(\w+)"(?:,"zone":(Rect2\([^)]*\)))?,"to":"(\w+)","spawn":(Vector2\([^)]*\)),"facing":(-?[\d.]+)\}',
+                          field(block, "exits", "jumps")):
+        room["exits"].append({
+            "trigger": em.group(1),
+            "zone": rects(em.group(2))[0] if em.group(2) else None,
+            "to": em.group(3),
+            "spawn": vecs(em.group(4))[0],
+            "facing": float(em.group(5)),
+        })
+    jm = re.search(r'"jumps":\{"right":\[([^\]]*)\],"left":\[([^\]]*)\]\}', block)
+    room["jumps_r"] = [float(v) for v in jm.group(1).split(",") if v.strip()]
+    room["jumps_l"] = [float(v) for v in jm.group(2).split(",") if v.strip()]
+    for lm2 in re.finditer(r'\{"id":"(\w+)","memory":"(\w*)","points":\[([^\]]*)\]\}',
+                           field(block, "loops", "map_rect")):
+        room["loops"].append((lm2.group(1), lm2.group(2), vecs(lm2.group(3))))
+    ROOMS[rid] = room
+    ORDER.append(rid)
+
 failures = []
 def check(ok, label):
     print(("PASS: " if ok else "FAIL: ") + label)
     if not ok:
         failures.append(label)
 
-# ---- regras estáticas -------------------------------------------------------
-check(len(ground) > 0 and ground[0][0] == -100 and ground[0][1] == 490, "chão começa no nascimento (-100,490)")
-check(ground[-1][0] + ground[-1][2] == WIDTH and ground[-1][1] == 506, "chão termina no portal (13032,506)")
-ok = True
-for i in range(1, len(ground)):
-    dy = abs(ground[i][1] - ground[i-1][1])
-    gap = ground[i][0] - (ground[i-1][0] + ground[i-1][2])
-    if dy > 90 or gap > 130 or gap < -50:
-        ok = False
-        print(f"  degrau {i}: dy={dy} gap={gap}")
-check(ok, "cadeia de chão: degraus<=90, vãos<=130")
-check(max(g[1] for g in ground) <= 650, "fundo do chão <= 650")
-check(all(b[2] <= 840 for b in branches), "galhos com largura <= 840")
-for lx, ly in lotuses:
-    hit = [g for g in ground if g[0] < lx < g[0]+g[2] and g[1] == ly]
-    check(bool(hit), f"lótus ({lx},{ly}) sobre chão com topo {ly}")
-for ex, ey, kind in enemies:
-    sup = [s for s in ground + branches if s[0] < ex < s[0]+s[2] and s[1] == ey]
-    check(bool(sup), f"inimigo {kind} ({ex},{ey}) apoiado")
-    near = min(((ex-lx)**2 + (ey-ly)**2) ** 0.5 for lx, ly in lotuses)
-    check(near >= 140, f"inimigo ({ex},{ey}) a {near:.0f}px do lótus mais próximo (>=140)")
-for mid, mx, my in memories:
-    sup = [s for s in ground + branches if s[0] < mx < s[0]+s[2] and s[1] == my]
-    check(bool(sup), f"memória {mid} ({mx},{my}) sobre superfície")
+# ---- grafo --------------------------------------------------------------------
+check(len(ROOMS) == 9, f"9 salas (tem {len(ROOMS)})")
+check(len(set(ORDER)) == len(ORDER), "ids de sala únicos")
+check("entrada" in ROOMS, "sala inicial 'entrada' existe")
+check(all(0 <= r["region"] <= 5 for r in ROOMS.values()), "região de cada sala entre 0 e 5")
+check(len(set(r["region"] for r in ROOMS.values())) == 6, "as 6 regiões aparecem nas salas")
 
-# ---- simulação cinemática ---------------------------------------------------
-DT = 1.0/60
-SURF = [(x, y, w, h, True) for x, y, w, h in ground] + \
-       [(x, y, w, h, False) for x, y, w, h in branches]
+# BFS dirigido a partir da entrada.
+seen = {"entrada"}
+dq = deque(["entrada"])
+while dq:
+    cur = dq.popleft()
+    for e in ROOMS[cur]["exits"]:
+        if e["to"] not in seen:
+            seen.add(e["to"])
+            dq.append(e["to"])
+check(seen == set(ROOMS), f"todas as salas alcançáveis a partir da entrada (faltam {set(ROOMS) - seen})")
 
-def surfaces_at(x, y_feet):
-    return [s for s in SURF if s[0]-15 < x < s[0]+s[2]+15]
+# Cada transição tem volta (qualquer gatilho) e o grafo não dirigido tem
+# exatamente um ciclo: arestas = salas - 1 + ciclos.
+pairs = set()
+missing_back = []
+for rid, r in ROOMS.items():
+    for e in r["exits"]:
+        pairs.add(tuple(sorted((rid, e["to"]))))
+        back = any(x["to"] == rid for x in ROOMS[e["to"]]["exits"])
+        if not back:
+            missing_back.append(f"{rid}->{e['to']}")
+check(not missing_back, f"cada transição funciona nos dois sentidos (sem volta: {missing_back})")
+check(len(pairs) == 9, f"9 ligações não dirigidas = exatamente um ciclo (tem {len(pairs)})")
+
+def has_edge(a, b):
+    return any(e["to"] == b for e in ROOMS[a]["exits"])
+
+spine = ["entrada", "ponte", "poco", "galerias", "copas", "vestibulo"]
+check(all(has_edge(spine[i], spine[i + 1]) for i in range(len(spine) - 1)),
+      "espinha dorsal entrada->ponte->poco->galerias->copas->vestibulo")
+check(has_edge("galerias", "jardim_alto") and has_edge("jardim_alto", "copas") and has_edge("copas", "galerias"),
+      "ciclo galerias->jardim_alto->copas->galerias")
+check(has_edge("poco", "fungo") and has_edge("fungo", "poco") and not has_edge("fungo", "galerias"),
+      "fungo é sala opcional (só ligada ao poco, por poço)")
+check(has_edge("copas", "nicho") and has_edge("nicho", "copas") and len(ROOMS["nicho"]["exits"]) == 1,
+      "nicho é sala escondida (só ligada às copas, por poço)")
+check(any(m[0] == "canopy" for m in ROOMS["nicho"]["memories"]),
+      "memória canopy está na sala escondida (nicho)")
+
+# Spawns de entrada: para cada sala, os spawns das saídas que levam a ela.
+incoming = {rid: [] for rid in ROOMS}
+for rid, r in ROOMS.items():
+    for e in r["exits"]:
+        incoming[e["to"]].append(e["spawn"])
+
+def surfaces_of(room):
+    return room["ground"] + room["branches"]
+
+def stand_of(room, x, y):
+    for s in surfaces_of(room):
+        if s[0] < x < s[0] + s[2] and s[1] == y:
+            return s
+    return None
+
+def exit_triggers(room, x, y):
+    """Quais saídas da sala disparam com o jogador em (x,y)."""
+    out = []
+    for e in room["exits"]:
+        if e["trigger"] == "left" and x <= 25:
+            out.append(e)
+        elif e["trigger"] == "right" and x >= room["width"] - 25:
+            out.append(e)
+        elif e["trigger"] == "zone" and e["zone"] is not None:
+            z = e["zone"]
+            if z[0] <= x <= z[0] + z[2] and z[1] <= y <= z[1] + z[3]:
+                out.append(e)
+    return out
+
+for rid, r in ROOMS.items():
+    for e in r["exits"]:
+        dest = ROOMS[e["to"]]
+        sx, sy = e["spawn"]
+        check(stand_of(dest, sx, sy) is not None,
+              f"spawn {e['to']} {e['spawn']} da saída {rid}->{e['to']} está sobre uma superfície")
+        trig = exit_triggers(dest, sx, sy)
+        check(not trig,
+              f"spawn {e['to']} {e['spawn']} não dispara saída ao chegar (dispararia {[t['to'] for t in trig]})")
+        check(e["facing"] in (1.0, -1.0), f"saída {rid}->{e['to']} tem facing válido")
+
+# ---- regras estáticas por sala -------------------------------------------------
+all_enemy_kinds = []
+all_memory_ids = []
+lotus_rooms = []
+for rid in ORDER:
+    r = ROOMS[rid]
+    g = r["ground"]
+    check(len(g) > 0 and g[0][0] == -100, f"{rid}: chão começa em x=-100")
+    check(g[-1][0] + g[-1][2] >= r["width"], f"{rid}: chão chega à borda direita ({g[-1][0] + g[-1][2]} >= {r['width']})")
+    ok = True
+    for i in range(1, len(g)):
+        dy = abs(g[i][1] - g[i - 1][1])
+        gap = g[i][0] - (g[i - 1][0] + g[i - 1][2])
+        if dy > 90 or gap > 130 or gap < -50:
+            ok = False
+            print(f"  {rid} degrau {i}: dy={dy} gap={gap}")
+    check(ok, f"{rid}: cadeia de chão (degraus<=90, vãos<=130)")
+    check(max(x[1] for x in g) <= 650, f"{rid}: fundo do chão <= 650")
+    check(all(b[2] <= 840 for b in r["branches"]), f"{rid}: galhos com largura <= 840")
+    check(all(b[1] >= 110 for b in r["branches"]), f"{rid}: galhos não encostam no teto")
+    if r["lotus"] is not None:
+        lx, ly = r["lotus"]
+        check(stand_of(r, lx, ly) is not None, f"{rid}: lótus ({lx},{ly}) sobre chão")
+        lotus_rooms.append(rid)
+    for ex, ey, kind in r["enemies"]:
+        check(stand_of(r, ex, ey) is not None, f"{rid}: inimigo {kind} ({ex},{ey}) apoiado")
+        all_enemy_kinds.append(kind)
+        if r["lotus"] is not None:
+            lx, ly = r["lotus"]
+            d = ((ex - lx) ** 2 + (ey - ly) ** 2) ** 0.5
+            check(d >= 140, f"{rid}: inimigo ({ex},{ey}) a {d:.0f}px do lótus (>=140)")
+    for mid, mx, my in r["memories"]:
+        check(stand_of(r, mx, my) is not None, f"{rid}: memória {mid} ({mx},{my}) sobre superfície")
+        all_memory_ids.append(mid)
+    if r["portal"]:
+        check(rid == "vestibulo", "portal só no vestibulo")
+        check(r["width"] - 66 == 2494.0, "portal em width-66 (2494)")
+
+check(len(all_enemy_kinds) == 21, f"21 inimigos (tem {len(all_enemy_kinds)})")
+expect_kinds = ["scout"] * 4 + ["spitter", "scout", "spitter", "scout", "spitter", "fly", "fly",
+                "scout", "scout", "spitter", "scout", "spitter", "fly", "scout", "scout", "spitter", "scout"]
+check(all_enemy_kinds == expect_kinds, "ordem dos tipos de inimigos preservada")
+check(sorted(all_memory_ids) == sorted(["roots", "border", "canopy", "bridge", "echo", "sap", "rings", "threshold"]),
+      f"8 memórias com os mesmos ids ({sorted(all_memory_ids)})")
+check(lotus_rooms == ["ponte", "galerias", "vestibulo"], f"3 lótus em ponte/galerias/vestibulo ({lotus_rooms})")
+check(sorted([r["lotus"] for r in ROOMS.values() if r["lotus"] is not None]) ==
+      sorted([(700.0, 450.0), (300.0, 578.0), (1700.0, 506.0)]), "posições dos 3 lótus")
+
+# ---- simulação cinemática (por sala) ------------------------------------------
+DT = 1.0 / 60
+SURF = []  # [(x,y,w,h,is_ground)] da sala sob teste
 
 def land_check(x, prev_y, new_y, vy):
-    """Retorna a superfície onde os pés pousam ao cair, ou None."""
     if vy < 0:
         return None
     best = None
     for s in SURF:
         top = s[1]
-        if prev_y <= top <= new_y and s[0]-15 < x < s[0]+s[2]+15:
+        if prev_y <= top <= new_y and s[0] - 15 < x < s[0] + s[2] + 15:
             if best is None or top < best[1]:
                 best = s
     return best
 
 def blocked(x, y_feet, dx):
-    """Parede sólida à frente (chão mais alto que os pés)."""
     for s in SURF:
         if not s[4]:
             continue
-        top, bot = s[1], s[1]+s[3]
+        top, bot = s[1], s[1] + s[3]
         if y_feet > top and y_feet - 76 < bot:
             if dx > 0 and x + 15 >= s[0] and x - 15 < s[0]:
                 return s[0] - 15
-            if dx < 0 and x - 15 <= s[0]+s[2] and x + 15 > s[0]+s[2]:
-                return s[0]+s[2] + 15
+            if dx < 0 and x - 15 <= s[0] + s[2] and x + 15 > s[0] + s[2]:
+                return s[0] + s[2] + 15
     return None
 
 def step(px, py, vx, vy, on_floor, jump_held, direction):
-    # aceleração horizontal
     target = direction * 310.0
     accel = 2800.0 if on_floor else 1850.0
     if direction == 0 and on_floor:
         accel = 3400.0
         target = 0.0
     if vx < target:
-        vx = min(target, vx + accel*DT)
+        vx = min(target, vx + accel * DT)
     elif vx > target:
-        vx = max(target, vx - accel*DT)
-    # gravidade
+        vx = max(target, vx - accel * DT)
     gs = 1.35 if vy > 0 else (0.62 if abs(vy) < 110 and jump_held else 1.0)
-    vy = min(vy + 1800*gs*DT, 1000.0)
-    # parede
-    nx = px + vx*DT
+    vy = min(vy + 1800 * gs * DT, 1000.0)
+    nx = px + vx * DT
     wall = blocked(px, py, 1 if vx > 0 else (-1 if vx < 0 else 0)) if vx != 0 else None
     if wall is not None:
         if vx > 0 and nx + 15 > wall:
@@ -127,7 +284,7 @@ def step(px, py, vx, vy, on_floor, jump_held, direction):
             nx = wall
             vx = 0
     prev_y = py
-    ny = py + vy*DT
+    ny = py + vy * DT
     landed = land_check(nx, prev_y, ny, vy)
     if landed is not None:
         ny = landed[1]
@@ -136,21 +293,20 @@ def step(px, py, vx, vy, on_floor, jump_held, direction):
     else:
         on_floor = False
         if vy == 0.0 and prev_y == py:
-            # verifica se ainda há chão sob os pés (caminhando)
-            under = [s for s in SURF if s[0]-15 < nx < s[0]+s[2]+15 and abs(s[1]-py) < 1]
+            under = [s for s in SURF if s[0] - 15 < nx < s[0] + s[2] + 15 and abs(s[1] - py) < 1]
             on_floor = bool(under)
     return nx, ny, vx, vy, on_floor
 
-def travel(target, jumps, start=(130.0, 490.0)):
+def travel(target, jumps, start):
     px, py = start
     vx = vy = 0.0
     on_floor = True
     direction = 1.0 if target > px else -1.0
-    pts = [p for p in jumps if direction*(p-px) > 0 and direction*(target-p) > 0]
+    pts = [p for p in jumps if direction * (p - px) > 0 and direction * (target - p) > 0]
     nxt, held = 0, 0
-    basins = set()
+    tops = set()
     for tick in range(5000):
-        if nxt < len(pts) and direction*(px-pts[nxt]) >= 0 and on_floor:
+        if nxt < len(pts) and direction * (px - pts[nxt]) >= 0 and on_floor:
             held = 25
             nxt += 1
         jump_held = held > 0
@@ -160,30 +316,14 @@ def travel(target, jumps, start=(130.0, 490.0)):
             vy = -620.0
         px, py, vx, vy, on_floor = step(px, py, vx, vy, on_floor, jump_held, direction)
         if on_floor:
-            if 7020 < px < 7880 and abs(py-650) < 2:
-                basins.add("sap")
-            if 11400 < px < 11800 and abs(py-610) < 2:
-                basins.add("vestibule")
-        if direction*(target-px) < 10 or py > 850:
+            tops.add(py)
+        if direction * (target - px) < 10 or py > 850:
             break
-    # como o teste: espera 12 frames para pousar antes de conferir
     for _ in range(12):
         px, py, vx, vy, on_floor = step(px, py, vx, vy, on_floor, False, 0.0)
-    ok = on_floor and abs(px-target) < 25 and py <= 850
-    return ok, (px, py), basins
+    ok = on_floor and abs(px - target) < 25 and py <= 850
+    return ok, (px, py), tops
 
-ok, pos, b1 = travel(8470, jumps_r)
-check(ok, f"percurso principal: início -> lótus 3 (8470), chegou em {pos}")
-ok, pos, b2 = travel(10580, jumps_r, start=(8470, 506))
-check(ok, f"percurso principal: lótus 3 -> 10580, chegou em {pos}")
-ok, pos, b3 = travel(PORTAL_X+22, jumps_r, start=(10580, 506))
-check(ok, f"percurso principal: 10580 -> portal, chegou em {pos}")
-basins = b1 | b2 | b3
-check("sap" in basins and "vestibule" in basins, f"rota baixa percorre as bacias 650/610 ({basins})")
-ok, pos, _ = travel(130, jumps_l, start=(PORTAL_X, 506))
-check(ok, f"retorno: portal -> início, chegou em {pos}")
-
-# ---- laços (walk_point) ------------------------------------------------------
 def walk_point(start, target):
     px, py = start
     vx = vy = 0.0
@@ -192,7 +332,7 @@ def walk_point(start, target):
     jumped = target[1] < py - 10
     held = 25 if jumped else 0
     for tick in range(180):
-        if abs(px-target[0]) < 10:
+        if abs(px - target[0]) < 10:
             direction = 0.0
         jump_held = held > 0
         if held > 0:
@@ -200,32 +340,60 @@ def walk_point(start, target):
         if jump_held and tick == 0 and on_floor:
             vy = -620.0
         px, py, vx, vy, on_floor = step(px, py, vx, vy, on_floor, jump_held, direction)
-        if on_floor and abs(px-target[0]) < 25 and abs(py-target[1]) < 5:
+        if on_floor and abs(px - target[0]) < 25 and abs(py - target[1]) < 5:
             break
-    return on_floor and ((px-target[0])**2 + (py-target[1])**2) ** 0.5 < 30, (px, py)
+    return on_floor and ((px - target[0]) ** 2 + (py - target[1]) ** 2) ** 0.5 < 30, (px, py)
 
-for lid, mem, points in loops:
-    cur = points[0]
-    good = True
-    for p in points[1:]:
-        ok, pos = walk_point(cur, p)
-        if not ok:
-            print(f"  laço {lid}: falha {cur} -> {p}, parou em {pos}")
-            good = False
-            break
-        cur = p
-    check(good, f"laço {lid} (memória {mem}): ida")
-    good = True
-    for p in reversed(points[:-1]):
-        ok, pos = walk_point(cur, p)
-        if not ok:
-            print(f"  laço {lid}: falha no retorno {cur} -> {p}, parou em {pos}")
-            good = False
-            break
-        cur = p
-    check(good, f"laço {lid} (memória {mem}): volta")
+# Entradas de cada sala: o spawn mais à esquerda e o mais à direita.
+def entries(rid):
+    spawns = list(incoming[rid])
+    if rid == "entrada":
+        spawns.append((130.0, 490.0))
+    if rid == "vestibulo":
+        spawns.append((2494.0, 506.0))
+    if not spawns:
+        return None, None
+    return min(spawns, key=lambda s: s[0]), max(spawns, key=lambda s: s[0])
 
-# ---- alcance por saltos entre superfícies ------------------------------------
+for rid in ORDER:
+    r = ROOMS[rid]
+    SURF = [(x, y, w, h, True) for x, y, w, h in r["ground"]] + \
+           [(x, y, w, h, False) for x, y, w, h in r["branches"]]
+    left_in, right_in = entries(rid)
+    has_left = any(e["trigger"] == "left" for e in r["exits"])
+    has_right = any(e["trigger"] == "right" for e in r["exits"])
+    if has_right:
+        target = r["portal"] and r["width"] - 66 or r["width"] - 30
+        ok, pos, tops = travel(target, r["jumps_r"], left_in)
+        check(ok, f"{rid}: percurso principal ida -> {target:.0f}, chegou em {pos}")
+        basin = { "poco": 650.0, "copas": 650.0, "vestibulo": 610.0 }.get(rid)
+        if basin is not None:
+            check(basin in tops, f"{rid}: rota baixa passa pela bacia {basin:.0f} ({sorted(tops)})")
+    if has_left:
+        ok, pos, tops = travel(30.0, r["jumps_l"], right_in)
+        check(ok, f"{rid}: percurso principal volta -> 30, chegou em {pos}")
+    for lid, mem, points in r["loops"]:
+        cur = points[0]
+        good = True
+        for p in points[1:]:
+            ok, pos = walk_point(cur, p)
+            if not ok:
+                print(f"  laço {rid}/{lid}: falha {cur} -> {p}, parou em {pos}")
+                good = False
+                break
+            cur = pos  # posição real de pouso, como no teste
+        check(good, f"{rid}: laço {lid} (memória {mem or '-'}) ida")
+        good = True
+        for p in reversed(points[:-1]):
+            ok, pos = walk_point(cur, p)
+            if not ok:
+                print(f"  laço {rid}/{lid}: falha no retorno {cur} -> {p}, parou em {pos}")
+                good = False
+                break
+            cur = pos
+        check(good, f"{rid}: laço {lid} (memória {mem or '-'}) volta")
+
+# ---- alcance por saltos entre superfícies (por sala) --------------------------
 def _try_jump(a, b, sx, direction):
     px, py = sx, a[1]
     vx = vy = 0.0
@@ -235,7 +403,7 @@ def _try_jump(a, b, sx, direction):
         if tick == 0:
             vy = -620.0
         px, py, vx, vy, on_floor = step(px, py, vx, vy, on_floor, jump_held, direction)
-        if on_floor and abs(py-b[1]) < 1 and b[0]-15 < px < b[0]+b[2]+15:
+        if on_floor and abs(py - b[1]) < 1 and b[0] - 15 < px < b[0] + b[2] + 15:
             return True
         if py > 850:
             return False
@@ -244,11 +412,11 @@ def _try_jump(a, b, sx, direction):
     return False
 
 def can_jump(a, b):
-    bc = b[0]+b[2]/2
-    starts = {a[0]+16, a[0]+a[2]/2, a[0]+a[2]-16,
-              min(max(bc, a[0]+16), a[0]+a[2]-16)}
+    bc = b[0] + b[2] / 2
+    starts = {a[0] + 16, a[0] + a[2] / 2, a[0] + a[2] - 16,
+              min(max(bc, a[0] + 16), a[0] + a[2] - 16)}
     for sx in starts:
-        direction = 1.0 if bc >= sx else (-1.0 if bc < sx-10 else 0.0)
+        direction = 1.0 if bc >= sx else (-1.0 if bc < sx - 10 else 0.0)
         if _try_jump(a, b, sx, direction):
             return True
     return False
@@ -262,22 +430,21 @@ def _try_drop(a, b, sx, direction):
         px, py, vx, vy, on_floor = step(px, py, vx, vy, on_floor, False, direction)
         if not on_floor:
             left = True
-        if on_floor and left and abs(py-b[1]) < 1 and b[0]-15 < px < b[0]+b[2]+15:
+        if on_floor and left and abs(py - b[1]) < 1 and b[0] - 15 < px < b[0] + b[2] + 15:
             return True
         if left and on_floor:
-            return False  # pousou em outra superfície que não B
+            return False
         if py > 850:
             return False
     return False
 
 def _try_drop_through(a, b, sx, direction):
-    # S + pulo atravessa o galho (mão única) e cai reto — mecânica real do jogo.
     px, py = sx, a[1] + 2
     vx = vy = 0.0
     on_floor = False
     for tick in range(90):
         px, py, vx, vy, on_floor = step(px, py, vx, vy, on_floor, False, direction)
-        if on_floor and abs(py-b[1]) < 1 and b[0]-15 < px < b[0]+b[2]+15:
+        if on_floor and abs(py - b[1]) < 1 and b[0] - 15 < px < b[0] + b[2] + 15:
             return True
         if on_floor or py > 850:
             return False
@@ -286,46 +453,88 @@ def _try_drop_through(a, b, sx, direction):
 def can_drop(a, b, a_is_branch=False):
     if b[1] <= a[1]:
         return False
-    bc = b[0]+b[2]/2
-    starts = {a[0]+16, a[0]+a[2]/2, a[0]+a[2]-16,
-              min(max(bc, a[0]+16), a[0]+a[2]-16)}
+    bc = b[0] + b[2] / 2
+    starts = {a[0] + 16, a[0] + a[2] / 2, a[0] + a[2] - 16,
+              min(max(bc, a[0] + 16), a[0] + a[2] - 16)}
     for sx in starts:
-        direction = 1.0 if bc >= sx else (-1.0 if bc < sx-10 else 0.0)
+        direction = 1.0 if bc >= sx else (-1.0 if bc < sx - 10 else 0.0)
         if _try_drop(a, b, sx, direction):
             return True
         if a_is_branch and _try_drop_through(a, b, sx, direction):
             return True
     return False
 
-stands = [(x, y, w, h) for x, y, w, h in ground] + [(x, y, w, h) for x, y, w, h in branches]
-reach = {0}
-frontier = [0]
-while frontier:
-    i = frontier.pop()
-    for j, b in enumerate(stands):
-        if j in reach:
-            continue
-        if can_jump(stands[i], b) or can_drop(stands[i], b, i >= len(ground)):
-            reach.add(j)
-            frontier.append(j)
-print(f"superfícies alcançáveis a partir do nascimento: {len(reach)}/{len(stands)}")
-for k, s in enumerate(stands):
-    if k not in reach:
-        print(f"  inalcançável: {s} ({'chão' if k < len(ground) else 'galho'})")
-def stand_of(x, y):
+for rid in ORDER:
+    r = ROOMS[rid]
+    SURF = [(x, y, w, h, True) for x, y, w, h in r["ground"]] + \
+           [(x, y, w, h, False) for x, y, w, h in r["branches"]]
+    stands = [(x, y, w, h) for x, y, w, h in r["ground"]] + \
+             [(x, y, w, h) for x, y, w, h in r["branches"]]
+    entry_spawns = list(incoming[rid])
+    if rid == "entrada":
+        entry_spawns.append((130.0, 490.0))
+    if rid == "vestibulo":
+        entry_spawns.append((2494.0, 506.0))
+    start_idx = set()
+    for sx, sy in entry_spawns:
+        for k, s in enumerate(stands):
+            if s[0] < sx < s[0] + s[2] and s[1] == sy:
+                start_idx.add(k)
+    reach = set(start_idx)
+    frontier = list(start_idx)
+    while frontier:
+        i = frontier.pop()
+        for j, b in enumerate(stands):
+            if j in reach:
+                continue
+            if can_jump(stands[i], b) or can_drop(stands[i], b, i >= len(r["ground"])):
+                reach.add(j)
+                frontier.append(j)
+    print(f"{rid}: superfícies alcançáveis a partir das entradas: {len(reach)}/{len(stands)}")
     for k, s in enumerate(stands):
-        if s[0] < x < s[0]+s[2] and s[1] == y:
-            return k
-    return None
-for mid, mx, my in memories:
-    k = stand_of(mx, my)
-    check(k is not None and k in reach, f"memória {mid} alcançável")
-for lx, ly in lotuses:
-    k = stand_of(lx, ly)
-    check(k is not None and k in reach, f"lótus ({lx},{ly}) alcançável")
-for ex, ey, kind in enemies:
-    k = stand_of(ex, ey)
-    check(k is not None and k in reach, f"inimigo {kind} ({ex},{ey}) alcançável")
+        if k not in reach:
+            print(f"  inalcançável: {s} ({'chão' if k < len(r['ground']) else 'galho'})")
+    for mid, mx, my in r["memories"]:
+        k = None
+        for kk, s in enumerate(stands):
+            if s[0] < mx < s[0] + s[2] and s[1] == my:
+                k = kk
+        check(k is not None and k in reach, f"{rid}: memória {mid} alcançável")
+    if r["lotus"] is not None:
+        lx, ly = r["lotus"]
+        k = None
+        for kk, s in enumerate(stands):
+            if s[0] < lx < s[0] + s[2] and s[1] == ly:
+                k = kk
+        check(k is not None and k in reach, f"{rid}: lótus ({lx},{ly}) alcançável")
+    for ex, ey, kind in r["enemies"]:
+        k = None
+        for kk, s in enumerate(stands):
+            if s[0] < ex < s[0] + s[2] and s[1] == ey:
+                k = kk
+        check(k is not None and k in reach, f"{rid}: inimigo {kind} ({ex},{ey}) alcançável")
+
+# ---- saídas por zona ------------------------------------------------------------
+for rid in ORDER:
+    r = ROOMS[rid]
+    for e in r["exits"]:
+        if e["trigger"] != "zone":
+            continue
+        z = e["zone"]
+        zx, zy, zw, zh = z
+        # (a) dá para ficar em pé dentro da zona (porta vertical no alto);
+        # (b) a zona é um poço: o vão no chão tem exatamente o x da zona e
+        # o topo da zona é o topo do chão ao lado (cai-se dentro dela).
+        stand_in = any(s[1] >= zy and s[1] <= zy + zh and s[0] < zx + zw and s[0] + s[2] > zx
+                       for s in surfaces_of(r))
+        pit = False
+        for i in range(1, len(r["ground"])):
+            prev, cur = r["ground"][i - 1], r["ground"][i]
+            gap_start = prev[0] + prev[2]
+            gap_end = cur[0]
+            if abs(gap_start - zx) < 1 and abs(gap_end - (zx + zw)) < 1 and abs(zy - prev[1]) < 1:
+                pit = True
+        check(stand_in or pit, f"{rid}: saída por zona -> {e['to']} é alcançável (em pé: {stand_in}, poço: {pit})")
 
 print()
 print("FALHAS:", len(failures))

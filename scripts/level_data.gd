@@ -1,106 +1,216 @@
 extends RefCounted
 
-# Primeira fase redesenhada: cada região tem identidade própria, sem repetir
-# o padrão antigo ("escada de galhos, trecho reto longo, escada de volta").
-# A inspiração é o layout das áreas de Hollow Knight: rotas paralelas que
-# se reconectam, um poço vertical, uma sala ampla com ilhas, uma subida pela
-# copa e um vestíbulo fechado antes do portal. Só geometria — a arte do
-# atlas já desenha qualquer plataforma (chão sólido e galhos de mão única).
+# Primeira fase em CENAS CONECTADAS, no estilo Hollow Knight: a trilha é um
+# grafo de salas; andar até a borda de uma sala transita (fade) para a sala
+# vizinha — o druida aparece no lado esquerdo ao avançar e no lado direito
+# ao voltar. Portas verticais (zonas) ligam salas por cima/por baixo.
+# O grafo NÃO é uma linha: há um ciclo (galerias -> jardim_alto -> copas ->
+# galerias), uma sala opcional (fungo, poço em poco) e uma sala escondida
+# (nicho, poço em copas, com a memória canopy). O portal fica no fim da
+# última sala (vestibulo). Cada sala tem geometria própria (chão, galhos,
+# inimigos, memórias) em coordenadas locais, altura 720.
 # Regras que o desenho respeita: cadeia de chão contínua (degraus <= 90px,
-# vãos <= 120px, fundo <= 650), galhos com largura <= 840px, saltos de
-# 109px do druida (pulo + corrida, sem dash) nas duas direções.
+# vãos <= 130px, fundo <= 650), galhos com largura <= 840px, escadas de
+# galho em degraus de 76px, saltos de 109px do druida (pulo + corrida, sem
+# dash) nas duas direções. Os pontos de salto do percurso principal de cada
+# sala e os laços de rota alta incluem um ponto em cada mudança de altura —
+# o caminhador (testes/simulador) pula uma vez por segmento.
 
-const WIDTH = 13032.0
-const PORTAL_X = WIDTH - 66.0
-const PORTAL_Y = 506.0
 const REGIONS = [
 	{"name":"Reino Verdejante","start":0.0,"end":2172.0},
 	{"name":"Travessia de Raízes","start":2172.0,"end":4344.0},
 	{"name":"Descida da Rede","start":4344.0,"end":6516.0},
 	{"name":"Galerias de Seiva","start":6516.0,"end":8688.0},
 	{"name":"Copas Antigas","start":8688.0,"end":10860.0},
-	{"name":"Vestíbulo do Ninho","start":10860.0,"end":WIDTH}
-]
-# Três lótus: o quarto (10580,450) foi removido de propósito — quatro
-# checkpoints eram muitos para uma só fase.
-const LOTUSES = [Vector2(1490,506),Vector2(5310,506),Vector2(8470,506)]
-const ENEMIES = [
-	# Ordem histórica preservada: testes e saves anteriores mantêm seus índices.
-	[570,490,"scout"],[880,444,"scout"],[1770,506,"scout"],[2500,506,"scout"],
-	[2910,450,"spitter"],[3410,506,"scout"],[4000,506,"spitter"],[4700,506,"scout"],
-	[6000,650,"spitter"],[3100,282,"fly"],[5200,278,"fly"],
-	[6600,506,"scout"],[7200,650,"scout"],[7600,578,"spitter"],
-	[8880,506,"scout"],[9300,578,"spitter"],[9750,278,"fly"],[10020,578,"scout"],
-	[11030,450,"scout"],[11500,610,"spitter"],[12620,506,"scout"]
-]
-# Pontos de salto do percurso principal, em ordem de percurso. 25 ticks
-# segurando pulo a 60Hz. Saltos à direita sobem os degraus do chão; saltos
-# à esquerda são o espelho, para o retorno.
-const MAIN_JUMPS = {
-	"right":[630.0,990.0,2650.0,3040.0,3430.0,5220.0,6160.0,6320.0,7420.0,8080.0,8340.0,9750.0,10090.0,10800.0,11720.0,12020.0],
-	"left":[12440.0,11480.0,11200.0,9470.0,9130.0,7780.0,7060.0,6800.0,5960.0,5680.0,5080.0,4800.0,3970.0,3210.0,1450.0,1180.0]
-}
-# Cada lista inclui os apoios oeste/leste. Percorrê-la ao contrário testa a
-# segunda entrada do laço, sem teleporte entre memória e saída/retorno.
-const NEW_ROUTE_LOOPS = [
-	{"id":"sap_gallery","memory":"sap","points":[Vector2(6580,506),Vector2(6710,430),Vector2(6890,354),Vector2(7110,278),Vector2(7470,278),Vector2(7580,278),Vector2(8020,354),Vector2(8190,430),Vector2(8430,506)]},
-	{"id":"old_canopy","memory":"rings","points":[Vector2(8740,506),Vector2(8890,430),Vector2(9050,354),Vector2(9250,278),Vector2(9500,220),Vector2(9750,278),Vector2(9900,354),Vector2(10070,430),Vector2(10240,506)]},
-	{"id":"nest_vestibule","memory":"threshold","points":[Vector2(10900,450),Vector2(11020,374),Vector2(11190,298),Vector2(11410,222),Vector2(11570,222),Vector2(11680,298),Vector2(11850,222),Vector2(12120,298),Vector2(12300,374),Vector2(12440,430),Vector2(12620,506)]}
-]
-const MEMORIES = [
-	{"id": "roots", "pos": Vector2(820, 444), "text": "SEIVA FOSSILIZADA\nAs raízes desceram além de onde a luz alcança. Não procuravam água. Procuravam mais terra."},
-	{"id": "border", "pos": Vector2(1900, 506), "text": "REGISTRO DE FRONTEIRA\nEles não nos seguiram até a superfície. Ficaram lá embaixo, protegendo o que já era deles."},
-	{"id": "canopy", "pos": Vector2(960, 262), "text": "SOBRE AS COPAS\nA trilha dos sentinelas contorna as raízes. Todos os caminhos voltam à floresta."},
-	{"id": "bridge", "pos": Vector2(2700, 360), "text": "A PONTE VIVA\nPor cima, o vento. Por baixo, a seiva. A Rede reconhece os passos em ambos os caminhos."},
-	{"id": "echo", "pos": Vector2(5500, 278), "text": "O HOSPEDEIRO\nA formiga ainda caminha. Mas os fios dourados em suas costas escolhem a direção."},
-	{"id":"sap","pos":Vector2(7470,278),"text":"GALERIAS DE SEIVA\nAs raízes guardaram a água no fundo. Acima delas, a antiga passagem ainda liga as duas margens."},
-	{"id":"rings","pos":Vector2(9500,220),"text":"ANÉIS DAS COPAS\nCada camada cresceu em torno de uma ausência. A floresta lembra o espaço que os antigos deixaram."},
-	{"id":"threshold","pos":Vector2(11680,298),"text":"ANTES DO NINHO\nQuem chegou por baixo ouviu a Rede primeiro. Quem voltou por cima aprendeu a distinguir suas vozes."}
+	{"name":"Vestíbulo do Ninho","start":10860.0,"end":13032.0}
 ]
 
-static func ground() -> Array[Rect2]:
-	return [
-		# Reino Verdejante: introdução suave — degraus baixos e trechos planos.
-		Rect2(-100,490,800,250), Rect2(700,444,340,300), Rect2(1140,466,250,300), Rect2(1390,506,1322,300),
-		# Travessia de Raízes: o caminho baixo afunda num desnível (450 -> 506
-		# -> 466 -> 506), em paralelo à ponte viva de galhos por cima.
-		Rect2(2712,450,340,350), Rect2(3152,506,340,300), Rect2(3492,466,420,340), Rect2(3912,506,432,300),
-		# Descida da Rede: poço em degraus até a bacia 650, com um patamar em
-		# 506 no meio onde fica o segundo lótus; depois a subida de volta.
-		Rect2(4344,506,400,300), Rect2(4744,530,280,300), Rect2(5024,578,260,300), Rect2(5284,506,340,340),
-		Rect2(5624,578,280,300), Rect2(5904,650,320,250), Rect2(6224,578,160,300), Rect2(6384,506,132,340),
-		# Galerias de Seiva: sala ampla com a bacia 650 partida por uma ilha
-		# em 578 no meio — o fundo baixo que a rota principal atravessa.
-		Rect2(6516,506,224,340), Rect2(6740,578,260,300), Rect2(7000,650,480,250), Rect2(7480,578,240,300),
-		Rect2(7720,650,420,250), Rect2(8140,578,260,300), Rect2(8400,506,288,340),
-		# Copas Antigas: o chão afunda numa depressão escura (650) sob a
-		# subida da copa — a rota baixa passa por baixo dos galhos.
-		Rect2(8688,506,380,340), Rect2(9068,578,340,300), Rect2(9408,650,400,250), Rect2(9808,578,340,300),
-		Rect2(10148,506,712,340),
-		# Vestíbulo do Ninho: degraus íngremes de 80px até a bacia 610 e a
-		# escadaria final de volta a 506, já diante do portal.
-		Rect2(10860,450,260,360), Rect2(11120,530,280,340), Rect2(11400,610,400,280), Rect2(11800,530,300,340),
-		Rect2(12100,450,280,360), Rect2(12380,506,652,340)]
+# Campos de cada sala: id, name (rótulo do mapa/HUD), region (índice em
+# REGIONS), theme (garden/fungal/ruins, escolhe o fundo), width, bg (fundo
+# da sala, com fallback gracioso se o PNG ainda não foi subido), platform_
+# style ("root" = galhos de raiz, "stone" = plataforma de pedra),
+# ground/branches (Rect2 locais), enemies ([x,y,"kind"] — a ordem global
+# dos tipos é a histórica, só reposicionada entre as salas), memories
+# ([{"id","pos","text"}] — mesmos 8 ids), lotus (Vector2 ou null),
+# portal (só vestibulo), exits ({"trigger":"left"/"right"/"zone",
+# "zone":Rect2 só para zone, "to":id, "spawn":Vector2, "facing":float}),
+# jumps ({"right":[...],"left":[...]} pontos de salto do percurso
+# principal), loops (rotas altas, [{"id","memory","points":[Vector2]}]),
+# map_rect (caixa no mapa do Tab).
+const ROOMS = [
+	{
+		"id":"entrada","name":"Entrada Verdejante","region":0,"theme":"garden","width":1280.0,
+		"bg":"res://assets/textures/room_bg_garden.png","platform_style":"root",
+		"ground":[Rect2(-100,490,760,250),Rect2(660,444,320,300),Rect2(980,490,400,250)],
+		"branches":[Rect2(280,414,160,20),Rect2(440,338,160,20),Rect2(600,262,360,20),Rect2(960,338,160,20),Rect2(1120,414,160,20)],
+		"enemies":[[400,490,"scout"],[820,444,"scout"]],
+		"memories":[{"id":"roots","pos":Vector2(820,444),"text":"SEIVA FOSSILIZADA\nAs raízes desceram além de onde a luz alcança. Não procuravam água. Procuravam mais terra."}],
+		"lotus":null,"portal":false,
+		"exits":[{"trigger":"right","to":"ponte","spawn":Vector2(80,506),"facing":1.0}],
+		"jumps":{"right":[630.0],"left":[1010.0]},
+		"loops":[{"id":"verde_high","memory":"roots","points":[Vector2(130,490),Vector2(360,414),Vector2(520,338),Vector2(700,262),Vector2(900,262),Vector2(1040,338),Vector2(1200,414),Vector2(1040,490)]}],
+		"map_rect":Rect2(0,100,120,90)
+	},
+	{
+		"id":"ponte","name":"Ponte Viva","region":1,"theme":"garden","width":1920.0,
+		"bg":"res://assets/textures/room_bg_garden.png","platform_style":"root",
+		"ground":[Rect2(-100,506,600,300),Rect2(500,450,400,350),Rect2(900,506,500,300),Rect2(1400,466,300,340),Rect2(1700,506,320,300)],
+		"branches":[Rect2(200,430,180,20),Rect2(380,360,180,20),Rect2(560,282,700,20),Rect2(1260,360,190,20),Rect2(1450,430,180,20)],
+		"enemies":[[300,506,"scout"],[1100,506,"scout"],[1550,466,"spitter"]],
+		"memories":[
+			{"id":"border","pos":Vector2(400,506),"text":"REGISTRO DE FRONTEIRA\nEles não nos seguiram até a superfície. Ficaram lá embaixo, protegendo o que já era deles."},
+			{"id":"bridge","pos":Vector2(900,282),"text":"A PONTE VIVA\nPor cima, o vento. Por baixo, a seiva. A Rede reconhece os passos em ambos os caminhos."}
+		],
+		"lotus":Vector2(700,450),"portal":false,
+		"exits":[
+			{"trigger":"left","to":"entrada","spawn":Vector2(1200,490),"facing":-1.0},
+			{"trigger":"right","to":"poco","spawn":Vector2(80,506),"facing":1.0}
+		],
+		"jumps":{"right":[470.0,1370.0],"left":[1750.0,950.0,470.0]},
+		"loops":[{"id":"ponte_viva","memory":"bridge","points":[Vector2(110,506),Vector2(290,430),Vector2(470,360),Vector2(900,282),Vector2(1350,360),Vector2(1500,430),Vector2(1680,466)]}],
+		"map_rect":Rect2(130,100,170,90)
+	},
+	{
+		"id":"poco","name":"Poço da Rede","region":2,"theme":"fungal","width":1920.0,
+		"bg":"res://assets/textures/room_bg_fungal.png","platform_style":"root",
+		"ground":[Rect2(-100,506,400,300),Rect2(300,530,280,300),Rect2(580,578,280,300),Rect2(860,650,180,250),Rect2(1130,650,180,250),Rect2(1310,578,280,300),Rect2(1590,506,430,300)],
+		"branches":[Rect2(150,430,190,20),Rect2(340,354,190,20),Rect2(530,278,700,20),Rect2(1230,354,190,20),Rect2(1420,430,190,20)],
+		"enemies":[[200,506,"scout"],[700,578,"spitter"],[1600,506,"scout"]],
+		"memories":[{"id":"echo","pos":Vector2(900,278),"text":"O HOSPEDEIRO\nA formiga ainda caminha. Mas os fios dourados em suas costas escolhem a direção."}],
+		"lotus":null,"portal":false,
+		"exits":[
+			{"trigger":"left","to":"ponte","spawn":Vector2(1840,506),"facing":-1.0},
+			{"trigger":"right","to":"galerias","spawn":Vector2(80,506),"facing":1.0},
+			{"trigger":"zone","zone":Rect2(1040,650,90,250),"to":"fungo","spawn":Vector2(640,590),"facing":1.0}
+		],
+		"jumps":{"right":[270.0,550.0,730.0,1010.0,1280.0,1560.0],"left":[1160.0,890.0,610.0,330.0]},
+		"loops":[{"id":"poco_alto","memory":"echo","points":[Vector2(60,506),Vector2(240,430),Vector2(430,354),Vector2(900,278),Vector2(1320,354),Vector2(1510,430),Vector2(1700,506)]}],
+		"map_rect":Rect2(310,100,170,110)
+	},
+	{
+		"id":"fungo","name":"Câmara Fúngica","region":2,"theme":"fungal","width":1280.0,
+		"bg":"res://assets/textures/room_bg_fungal.png","platform_style":"root",
+		"ground":[Rect2(-100,590,1380,200)],
+		"branches":[Rect2(300,514,220,20),Rect2(530,438,220,20)],
+		"enemies":[[400,590,"spitter"],[640,438,"fly"]],
+		"memories":[],
+		"lotus":null,"portal":false,
+		"exits":[{"trigger":"zone","zone":Rect2(580,320,160,130),"to":"poco","spawn":Vector2(1200,650),"facing":1.0}],
+		"jumps":{"right":[],"left":[]},
+		"loops":[{"id":"fungo_subida","memory":"","points":[Vector2(210,590),Vector2(440,514),Vector2(640,438)]}],
+		"map_rect":Rect2(310,220,120,70)
+	},
+	{
+		"id":"galerias","name":"Galerias de Seiva","region":3,"theme":"ruins","width":1920.0,
+		"bg":"res://assets/textures/room_bg_ruins.png","platform_style":"stone",
+		"ground":[Rect2(-100,506,320,300),Rect2(220,578,280,300),Rect2(500,650,500,250),Rect2(1000,578,240,300),Rect2(1240,650,420,250),Rect2(1660,578,360,300)],
+		"branches":[Rect2(150,430,220,20),Rect2(370,354,220,20),Rect2(590,278,500,20),Rect2(800,202,160,20),Rect2(1090,278,420,20),Rect2(1510,354,220,20),Rect2(1600,506,250,20),Rect2(1730,430,200,20),Rect2(700,430,200,20)],
+		"enemies":[[750,278,"fly"],[1180,578,"scout"],[1750,578,"scout"]],
+		"memories":[{"id":"sap","pos":Vector2(1200,278),"text":"GALERIAS DE SEIVA\nAs raízes guardaram a água no fundo. Acima delas, a antiga passagem ainda liga as duas margens."}],
+		"lotus":Vector2(300,578),"portal":false,
+		"exits":[
+			{"trigger":"left","to":"poco","spawn":Vector2(1840,506),"facing":-1.0},
+			{"trigger":"right","to":"copas","spawn":Vector2(80,506),"facing":1.0},
+			{"trigger":"zone","zone":Rect2(820,110,140,100),"to":"jardim_alto","spawn":Vector2(80,430),"facing":1.0}
+		],
+		"jumps":{"right":[190.0,470.0,970.0,1210.0,1630.0],"left":[1690.0,1270.0,1030.0,530.0,250.0]},
+		"loops":[
+			{"id":"galerias_oeste","memory":"sap","points":[Vector2(60,506),Vector2(260,430),Vector2(480,354),Vector2(700,278)]},
+			{"id":"galerias_leste","memory":"sap","points":[Vector2(1940,578),Vector2(1640,506),Vector2(1850,430),Vector2(1620,354),Vector2(1300,278)]}
+		],
+		"map_rect":Rect2(490,100,170,90)
+	},
+	{
+		"id":"jardim_alto","name":"Jardim Suspenso","region":4,"theme":"garden","width":1920.0,
+		"bg":"res://assets/textures/room_bg_garden.png","platform_style":"root",
+		"ground":[Rect2(-100,430,500,300),Rect2(400,354,400,340),Rect2(800,430,500,300),Rect2(1300,354,400,340),Rect2(1700,430,320,300)],
+		"branches":[Rect2(450,300,200,20),Rect2(1350,300,200,20)],
+		"enemies":[],
+		"memories":[],
+		"lotus":null,"portal":false,
+		"exits":[
+			{"trigger":"left","to":"galerias","spawn":Vector2(700,278),"facing":-1.0},
+			{"trigger":"right","to":"copas","spawn":Vector2(800,278),"facing":1.0}
+		],
+		"jumps":{"right":[370.0,1270.0],"left":[1730.0,830.0]},
+		"loops":[],
+		"map_rect":Rect2(490,0,170,80)
+	},
+	{
+		"id":"copas","name":"Copas Antigas","region":4,"theme":"garden","width":1920.0,
+		"bg":"res://assets/textures/room_bg_garden.png","platform_style":"root",
+		"ground":[Rect2(-100,506,380,340),Rect2(280,578,340,300),Rect2(620,650,180,250),Rect2(890,650,220,250),Rect2(1110,578,340,300),Rect2(1450,506,570,340)],
+		"branches":[Rect2(120,430,220,20),Rect2(340,354,220,20),Rect2(560,278,700,20),Rect2(600,202,160,20),Rect2(1260,220,240,20),Rect2(1500,354,230,20),Rect2(1730,430,230,20)],
+		"enemies":[[400,578,"spitter"],[1150,578,"scout"],[1600,506,"spitter"]],
+		"memories":[{"id":"rings","pos":Vector2(1380,220),"text":"ANÉIS DAS COPAS\nCada camada cresceu em torno de uma ausência. A floresta lembra o espaço que os antigos deixaram."}],
+		"lotus":null,"portal":false,
+		"exits":[
+			{"trigger":"left","to":"galerias","spawn":Vector2(1840,578),"facing":-1.0},
+			{"trigger":"right","to":"vestibulo","spawn":Vector2(80,450),"facing":1.0},
+			{"trigger":"zone","zone":Rect2(620,110,140,100),"to":"jardim_alto","spawn":Vector2(1840,430),"facing":1.0},
+			{"trigger":"zone","zone":Rect2(800,650,90,250),"to":"nicho","spawn":Vector2(640,590),"facing":1.0}
+		],
+		"jumps":{"right":[250.0,490.0,770.0,1080.0,1420.0],"left":[1480.0,1140.0,920.0,650.0,310.0]},
+		"loops":[{"id":"copas_alto","memory":"rings","points":[Vector2(30,506),Vector2(230,430),Vector2(450,354),Vector2(900,278),Vector2(1190,278),Vector2(1380,220)]}],
+		"map_rect":Rect2(670,100,170,90)
+	},
+	{
+		"id":"nicho","name":"Nicho Suspenso","region":4,"theme":"garden","width":1280.0,
+		"bg":"res://assets/textures/room_bg_garden.png","platform_style":"root",
+		"ground":[Rect2(-100,590,1380,200)],
+		"branches":[Rect2(150,490,200,20),Rect2(400,514,220,20),Rect2(530,438,220,20)],
+		"enemies":[],
+		"memories":[{"id":"canopy","pos":Vector2(300,490),"text":"SOBRE AS COPAS\nA trilha dos sentinelas contorna as raízes. Todos os caminhos voltam à floresta."}],
+		"lotus":null,"portal":false,
+		"exits":[{"trigger":"zone","zone":Rect2(580,320,160,130),"to":"copas","spawn":Vector2(750,650),"facing":1.0}],
+		"jumps":{"right":[],"left":[]},
+		"loops":[{"id":"nicho_subida","memory":"canopy","points":[Vector2(60,590),Vector2(300,490),Vector2(440,514),Vector2(640,438)]}],
+		"map_rect":Rect2(670,220,120,70)
+	},
+	{
+		"id":"vestibulo","name":"Vestíbulo do Ninho","region":5,"theme":"ruins","width":2560.0,
+		"bg":"res://assets/textures/room_bg_ruins.png","platform_style":"stone",
+		"ground":[Rect2(-100,450,360,360),Rect2(260,530,300,340),Rect2(560,610,420,280),Rect2(980,530,320,340),Rect2(1300,450,300,360),Rect2(1600,506,1060,340)],
+		"branches":[Rect2(60,374,230,20),Rect2(230,298,220,20),Rect2(400,222,350,20),Rect2(600,298,470,20),Rect2(870,222,330,20),Rect2(1150,298,230,20),Rect2(1320,374,240,20),Rect2(1460,430,240,20)],
+		"enemies":[[750,298,"fly"],[700,610,"scout"],[1450,450,"scout"],[1950,506,"spitter"],[2300,506,"scout"]],
+		"memories":[{"id":"threshold","pos":Vector2(820,298),"text":"ANTES DO NINHO\nQuem chegou por baixo ouviu a Rede primeiro. Quem voltou por cima aprendeu a distinguir suas vozes."}],
+		"lotus":Vector2(1700,506),"portal":true,
+		"exits":[{"trigger":"left","to":"copas","spawn":Vector2(1840,506),"facing":-1.0}],
+		"jumps":{"right":[230.0,530.0,950.0,1270.0,1570.0],"left":[1630.0,1330.0,1010.0,590.0,290.0]},
+		"loops":[{"id":"vestibulo_alto","memory":"threshold","points":[Vector2(40,450),Vector2(160,374),Vector2(330,298),Vector2(550,222),Vector2(710,222),Vector2(830,298),Vector2(990,222),Vector2(1260,298),Vector2(1440,374),Vector2(1580,430),Vector2(1760,506)]}],
+		"map_rect":Rect2(850,100,230,90)
+	}
+]
 
-static func branches() -> Array[Rect2]:
-	# Rotas de ida e volta: degraus dos dois lados, sem portas de sentido único.
-	return [
-		# Reino Verdejante: estrada alta com entrada oeste e entrada leste.
-		Rect2(420,414,160,20), Rect2(560,338,160,20), Rect2(690,262,550,20), Rect2(1210,338,170,20), Rect2(1350,414,180,20),
-		# Travessia de Raízes: a ponte viva — um só vão alto sobre o desnível.
-		Rect2(2412,430,180,20), Rect2(2632,360,180,20), Rect2(2780,282,750,20), Rect2(3430,360,190,20), Rect2(3650,430,180,20),
-		# Descida da Rede: o vão alto sobre o poço, com escada de galhos no
-		# lado leste para subir de volta (578 -> 506 -> 430).
-		Rect2(4500,430,190,20), Rect2(4710,354,190,20), Rect2(4900,278,840,20), Rect2(5600,354,190,20), Rect2(5810,430,190,20),
-		Rect2(5960,578,200,20), Rect2(6040,506,200,20),
-		# Galerias de Seiva: o caminho alto sobre a bacia, mais um nicho
-		# suspenso sobre a água parada (7260,430).
-		Rect2(6620,430,220,20), Rect2(6790,354,220,20), Rect2(6960,278,540,20), Rect2(7480,278,480,20), Rect2(7910,354,220,20),
-		Rect2(8080,430,230,20), Rect2(7260,430,200,20),
-		# Copas Antigas: a subida pela copa, com o pico em 220 no meio.
-		Rect2(8780,430,220,20), Rect2(8940,354,220,20), Rect2(9120,278,710,20), Rect2(9380,220,240,20), Rect2(9780,354,230,20),
-		Rect2(9950,430,230,20),
-		# Vestíbulo do Ninho: escadaria quebrada sobre a bacia — sobe, desce
-		# ao meio e sobe de novo até o portal.
-		Rect2(10920,374,230,20), Rect2(11090,298,220,20), Rect2(11260,222,350,20), Rect2(11460,298,470,20), Rect2(11730,222,330,20),
-		Rect2(12010,298,230,20), Rect2(12180,374,240,20), Rect2(12320,430,240,20)]
+static func room(id: String) -> Dictionary:
+	for r in ROOMS:
+		if r["id"] == id:
+			return r
+	return {}
+
+static func room_ids() -> Array:
+	var ids: Array = []
+	for r in ROOMS:
+		ids.append(r["id"])
+	return ids
+
+static func all_memories() -> Array:
+	var out: Array = []
+	for r in ROOMS:
+		for m in r["memories"]:
+			out.append({"id": m["id"], "room": r["id"], "pos": m["pos"], "text": m["text"]})
+	return out
+
+static func all_lotuses() -> Array:
+	var out: Array = []
+	for r in ROOMS:
+		if r["lotus"] != null:
+			out.append({"room": r["id"], "pos": r["lotus"]})
+	return out
+
+static func all_enemies() -> Array:
+	var out: Array = []
+	for r in ROOMS:
+		for e in r["enemies"]:
+			out.append({"room": r["id"], "x": e[0], "y": e[1], "kind": e[2]})
+	return out

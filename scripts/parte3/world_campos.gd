@@ -38,6 +38,7 @@ var calm_playing = false
 
 func _init() -> void:
 	Level = LevelCampos
+	use_rooms = false   # parte 3 mantém o mapa linear antigo, sem salas
 	boss_script = Claviceps
 	boss_intro = "CLAVICEPS  ·  o Coro Envenenado"
 	boss_death_text = "O CORO SE CALA  ·  o campo volta a respirar"

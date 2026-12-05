@@ -7,6 +7,7 @@ const PixelArt = preload("res://scripts/pixel_art.gd")
 const AudioCues = preload("res://scripts/audio_cues.gd")
 signal entered_arena
 signal entered_trail
+signal room_exited(exit: Dictionary)
 signal checkpoint_activated(at: Vector2)
 signal memory_found(id: String, text: String)
 signal reward_claimed
@@ -50,6 +51,18 @@ var sanctuary_npcs: Array = []
 var memories: Array[String] = []
 var checkpoint = Vector2(130, 490)
 var checkpoint_lit = false
+# Salas conectadas (fase 1): o mundo carrega uma sala por vez. Fases sem
+# salas (parte 3) usam use_rooms = false e o caminho linear antigo.
+var room_id = "entrada"
+var use_rooms = true
+var room: Dictionary = {}
+var checkpoint_room = "entrada"
+var spawn_point = Vector2.ZERO
+var has_spawn = false
+var spawn_facing = 1.0
+var transitioning = false
+var room_lotus = Vector2.ZERO
+var room_has_lotus = false
 var reward_ready = false
 var reward_position = Vector2(990,590)
 var pulse_time = 0.0
@@ -87,6 +100,29 @@ var memory_emitters: Dictionary = {}
 var lotus_emitters: Array = []
 var fly_emitters: Dictionary = {}
 
+# Largura do mundo atual: a sala, na fase 1; o mapa linear, nas outras fases.
+func _world_width() -> float:
+	if use_rooms:
+		if not room.is_empty():
+			return float(room["width"])
+		return 1280.0
+	return float(Level.WIDTH)
+
+func _room_memories() -> Array:
+	if use_rooms:
+		if not room.is_empty():
+			return room["memories"]
+		return []
+	return Level.MEMORIES
+
+func _room_has_portal() -> bool:
+	return use_rooms and not room.is_empty() and bool(room.get("portal", false))
+
+func all_memories() -> Array:
+	if use_rooms:
+		return Level.all_memories()
+	return Level.MEMORIES
+
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	rng.seed = 8261
@@ -94,12 +130,23 @@ func _ready() -> void:
 		var terrain = preload("res://scripts/terrain.gd").new()
 		terrain.mode = mode
 		terrain.Level = Level
+		if use_rooms:
+			room = Level.room(room_id)
+			terrain.room = room
+			room_has_lotus = room.get("lotus") != null
+			if room_has_lotus:
+				room_lotus = room["lotus"]
+			platforms.assign(room["ground"])
+			branches.assign(room["branches"])
+			for data in room["enemies"]:
+				enemies.append({"x":float(data[0]),"y":float(data[1]),"home":float(data[0]),"base_y":float(data[1]),"hp":24,"t":0.0,"kind":data[2],"state":"patrol","timer":1.0,"direction":-1.0,"flash":0.0,"aim":Vector2.ZERO,"moving":false,"tag":""})
+		else:
+			for data in Level.ENEMIES:
+				enemies.append({"x":float(data[0]),"y":float(data[1]),"home":float(data[0]),"base_y":float(data[1]),"hp":24,"t":0.0,"kind":data[2],"state":"patrol","timer":1.0,"direction":-1.0,"flash":0.0,"aim":Vector2.ZERO,"moving":false,"tag":str(data[3]) if data.size() > 3 else ""})
+			platforms = Level.ground()
+			branches = Level.branches()
 		terrain.z_index = -5
 		add_child(terrain)
-		platforms = Level.ground()
-		branches = Level.branches()
-		for data in Level.ENEMIES:
-			enemies.append({"x":float(data[0]),"y":float(data[1]),"home":float(data[0]),"base_y":float(data[1]),"hp":24,"t":0.0,"kind":data[2],"state":"patrol","timer":1.0,"direction":-1.0,"flash":0.0,"aim":Vector2.ZERO,"moving":false,"tag":str(data[3]) if data.size() > 3 else ""})
 	elif mode == "sanctuary":
 		# Santuário do Lótus: a imagem do santuário como pano de fundo, chão
 		# plano, a lótus dourada no centro e as plantas ajoelhadas em volta.
@@ -168,13 +215,16 @@ func _ready() -> void:
 	player.z_index = 10
 	player.has_fragment = flower
 	if mode == "trail":
-		player.position = checkpoint
+		# Transição de sala: o druida entra no ponto da saída; senão, no checkpoint.
+		player.position = spawn_point if has_spawn else checkpoint
+		player.facing = spawn_facing
 	elif mode == "sanctuary":
 		player.position = Sanctuary.SPAWN
 	else:
 		player.position = Vector2(220, 590)
-	if mode == "trail" and checkpoint_lit:
+	if mode == "trail" and checkpoint_lit and (not use_rooms or checkpoint_room == room_id):
 		# Renascimento (ou Continuar): a lótus guardada no ponto se abre.
+		# Só na sala do checkpoint — noutra sala o ponto não está aqui.
 		lotus_state = "opening"
 		lotus_at = checkpoint
 		lotus_timer = 0.0
@@ -195,7 +245,7 @@ func _ready() -> void:
 	camera.position = Vector2(640, 360)
 	camera.position_smoothing_enabled = false
 	add_child(camera)
-	camera_target = clampf(player.position.x, 640, Level.WIDTH - 640) if mode == "trail" else 640.0
+	camera_target = clampf(player.position.x, 640, _world_width() - 640) if mode == "trail" else 640.0
 	camera.position.x = camera_target
 	if mode == "arena":
 		boss = boss_script.new()
@@ -223,12 +273,21 @@ func _setup_audio() -> void:
 		return
 	audio.configure_level(Level, level_region_audio)
 	if mode == "trail":
-		# Memórias são pistas sonoras: um sinal posicional por memória ainda não ouvida (ata 2.3).
-		for item in Level.MEMORIES:
-			if item.id not in memories:
-				memory_emitters[item.id] = audio.make_emitter(self, AudioCues.MEMORY_LOOP.get(item.id, "memoria_seiva"), item.pos + Vector2(0, -30))
-		for at in Level.LOTUSES:
-			lotus_emitters.append(audio.make_emitter(self, "lotus_foco", at + Vector2(0, -30)))
+		if use_rooms:
+			audio.room_region = int(room["region"])
+			# Memórias são pistas sonoras: um sinal posicional por memória ainda não ouvida (ata 2.3).
+			for item in room["memories"]:
+				if item.id not in memories:
+					memory_emitters[item.id] = audio.make_emitter(self, AudioCues.MEMORY_LOOP.get(item.id, "memoria_seiva"), item.pos + Vector2(0, -30))
+			if room_has_lotus:
+				lotus_emitters.append(audio.make_emitter(self, "lotus_foco", room_lotus + Vector2(0, -30)))
+		else:
+			# Memórias são pistas sonoras: um sinal posicional por memória ainda não ouvida (ata 2.3).
+			for item in Level.MEMORIES:
+				if item.id not in memories:
+					memory_emitters[item.id] = audio.make_emitter(self, AudioCues.MEMORY_LOOP.get(item.id, "memoria_seiva"), item.pos + Vector2(0, -30))
+			for at in Level.LOTUSES:
+				lotus_emitters.append(audio.make_emitter(self, "lotus_foco", at + Vector2(0, -30)))
 		_refresh_lotus_audio()
 		for i in range(enemies.size()):
 			if enemies[i].kind == "fly":
@@ -239,6 +298,12 @@ func _setup_audio() -> void:
 
 func _refresh_lotus_audio() -> void:
 	# O foco de luz ativo soa mais presente que os demais.
+	if use_rooms:
+		if lotus_emitters.is_empty() or not is_instance_valid(lotus_emitters[0]):
+			return
+		var lit = checkpoint_lit and checkpoint == room_lotus and checkpoint_room == room_id
+		lotus_emitters[0].volume_db = float(AudioCues.LOOPS["lotus_foco"]["db"]) + (5.0 if lit else 0.0)
+		return
 	for i in range(lotus_emitters.size()):
 		if is_instance_valid(lotus_emitters[i]):
 			var lit = checkpoint_lit and checkpoint == Level.LOTUSES[i]
@@ -296,7 +361,7 @@ func _physics_process(dt: float) -> void:
 	pulse_time = maxf(0,pulse_time-dt)
 	_tick_lotus(dt)
 	shake = maxf(0, shake - dt * 25)
-	var desired_x = clampf(player.position.x + player.facing * 65, 640, Level.WIDTH - 640) if mode == "trail" else 640.0
+	var desired_x = clampf(player.position.x + player.facing * 65, 640, _world_width() - 640) if mode == "trail" else 640.0
 	camera_target = lerpf(camera_target, desired_x, 1.0 - exp(-7.0 * dt))
 	if mode == "trail":
 		# Zona neutra: a câmera acompanha a descida para as galerias sem
@@ -343,12 +408,49 @@ func _tick_sanctuary(_dt: float) -> void:
 			entered_trail.emit()
 
 func _tick_trail(dt: float) -> void:
-	player.position.x = clampf(player.position.x, 25, Level.WIDTH - 25)
+	player.position.x = clampf(player.position.x, 25, _world_width() - 25)
 	_tick_enemies(dt)
 	if audio != null:
 		audio.update_position(player.position, _on_branch())
 		audio.set_danger(_danger_level())
 	if _tick_prayer(dt):
+		return
+	if use_rooms:
+		if room_has_lotus and player.position.distance_to(room_lotus) < 90 and not respawn_hold:
+			prompt = "E  ·  ajoelhar na luz, orar e salvar"
+			if Input.is_action_just_pressed("interact") and player.enabled and player.is_on_floor():
+				activate_lotus(room_lotus)
+		for item in room["memories"]:
+			if item.id not in memories and player.position.distance_to(item.pos) < 70:
+				prompt = memory_prompt
+				if Input.is_action_just_pressed("interact") and player.enabled:
+					memories.append(item.id)
+					if memory_emitters.has(item.id):
+						audio.remove_emitter(memory_emitters[item.id])
+						memory_emitters.erase(item.id)
+					memory_found.emit(item.id, item.text)
+					sound.emit("memoria_revelada")
+		if _room_has_portal() and absf(player.position.x - (_world_width() - 66.0)) < 90:
+			prompt = portal_prompt
+			if Input.is_action_just_pressed("interact") and player.enabled:
+				entered_arena.emit()
+		# Saídas da sala: bordas (direita avança, esquerda volta) e zonas
+		# (poços para baixo, portas no alto). O poço dispara antes da queda.
+		if not transitioning and player.enabled and not respawn_hold:
+			if player.position.x >= _world_width() - 25:
+				for e in room["exits"]:
+					if e["trigger"] == "right":
+						_exit_room(e)
+						return
+			elif player.position.x <= 25:
+				for e in room["exits"]:
+					if e["trigger"] == "left":
+						_exit_room(e)
+						return
+			for e in room["exits"]:
+				if e["trigger"] == "zone" and e["zone"].has_point(player.position):
+					_exit_room(e)
+					return
 		return
 	for at in Level.LOTUSES:
 		if player.position.distance_to(at) < 90 and not respawn_hold:
@@ -369,6 +471,11 @@ func _tick_trail(dt: float) -> void:
 		prompt = portal_prompt
 		if Input.is_action_just_pressed("interact") and player.enabled:
 			entered_arena.emit()
+
+func _exit_room(e: Dictionary) -> void:
+	transitioning = true
+	player.enabled = false
+	room_exited.emit({"to": String(e["to"]), "spawn": e["spawn"], "facing": float(e.get("facing", 1.0))})
 
 func _tick_prayer(dt: float) -> bool:
 	if not praying:
@@ -397,7 +504,7 @@ func _tick_prayer(dt: float) -> bool:
 				_complete_lotus(prayer_at)
 	return true
 
-func activate_lotus(at: Vector2 = Vector2(1490,506)) -> void:
+func activate_lotus(at: Vector2 = Vector2(700,450)) -> void:
 	if praying or not player.enabled or not player.is_on_floor():
 		return
 	prayer_at = at
@@ -463,7 +570,7 @@ func _enemy_floor(enemy: Dictionary) -> Rect2:
 	for floor_rect in platforms:
 		if enemy.home >= floor_rect.position.x and enemy.home < floor_rect.end.x and absf(floor_rect.position.y-enemy.base_y) < 5:
 			return floor_rect
-	return Rect2(0,enemy.base_y,Level.WIDTH,20)
+	return Rect2(0,enemy.base_y,_world_width(),20)
 
 func _tick_enemies(dt: float) -> void:
 	for enemy in enemies:
@@ -634,7 +741,7 @@ func _tick_shots(dt: float) -> void:
 			sound.emit("esporo_impacto")
 			sound.emit("dormencia_inicio")
 			# Sem texto: a dormência já aparece na linha de status do HUD.
-	shots = shots.filter(func(s): return s.life > 0 and s.pos.x > -60 and s.pos.x < (Level.WIDTH + 60 if mode == "trail" else 1340))
+	shots = shots.filter(func(s): return s.life > 0 and s.pos.x > -60 and s.pos.x < (_world_width() + 60 if mode == "trail" else 1340))
 
 func _tick_hazards(dt: float) -> void:
 	for hazard in hazards:
@@ -726,16 +833,18 @@ func burst(at: Vector2, color: Color, amount: int) -> void:
 func _draw() -> void:
 	if mode == "trail":
 		_draw_save_lights()
-		for memory in Level.MEMORIES:
+		for memory in _room_memories():
 			if memory.id not in memories:
 				_draw_memory(memory)
 		for enemy in enemies:
 			if enemy.hp > 0:
 				_draw_enemy(enemy)
 		# A passagem se abre dentro do território, sem ataque fora da arena.
-		for i in range(8):
-			var p = Vector2(Level.PORTAL_X, Level.PORTAL_Y-42) + Vector2(cos(i * PI / 7 + PI), sin(i * PI / 7 + PI)) * 52
-			draw_rect(Rect2(p.snapped(Vector2(4, 4)), Vector2(8, 12)), Color("58d7dd"))
+		if _room_has_portal() or not use_rooms:
+			var portal_at = Vector2(_world_width() - 66.0, 506.0) if use_rooms else Vector2(Level.PORTAL_X, Level.PORTAL_Y)
+			for i in range(8):
+				var p = portal_at + Vector2(0, -42) + Vector2(cos(i * PI / 7 + PI), sin(i * PI / 7 + PI)) * 52
+				draw_rect(Rect2(p.snapped(Vector2(4, 4)), Vector2(8, 12)), Color("58d7dd"))
 	elif mode == "sanctuary":
 		# Luz dourada da saída, à direita, e brilho sobre a lótus do nascimento.
 		for i in range(6):
@@ -776,8 +885,8 @@ func _draw() -> void:
 		var color = p.color
 		color.a = clampf(p.life, 0, 1)
 		draw_rect(Rect2(p.pos.snapped(Vector2(4, 4)), Vector2(4, 4)), color)
-	for i in range(ceili(Level.WIDTH/144.0) if mode == "trail" else 45):
-		var w = int(Level.WIDTH) if mode == "trail" else 1280
+	for i in range(ceili(_world_width()/144.0) if mode == "trail" else 45):
+		var w = int(_world_width()) if mode == "trail" else 1280
 		var pos = Vector2(fposmod(i * 137.0 + sin(clock * 0.3 + i) * 30, w), fposmod(i * 71.0 - clock * (5 + i % 4), 590))
 		draw_rect(Rect2(pos.snapped(Vector2(4, 4)), Vector2(4, 4)), Color(0.7, 1, 0.8, 0.18 + sin(clock + i) * 0.15))
 
@@ -808,25 +917,67 @@ func _draw_map() -> void:
 	var top = camera.position.y - 260
 	draw_rect(Rect2(left,top,1160,420),Color("120a28"))
 	draw_string(ThemeDB.fallback_font,Vector2(left+20,top+27),map_title,HORIZONTAL_ALIGNMENT_LEFT,-1,20,Color("f4e8ca"))
-	var sx = 1120.0/Level.WIDTH
-	for region in Level.REGIONS:
-		var x = left+20+region.start*sx
-		draw_line(Vector2(x,top+60),Vector2(x,top+350),Color("35234f"),2)
-		draw_string(ThemeDB.fallback_font,Vector2(x+3,top+51),region.name,HORIZONTAL_ALIGNMENT_LEFT,maxf(30,(region.end-region.start)*sx-8),12,Color("bac5bd"))
-	for rect in platforms + branches:
-		var start = Vector2(clampf(rect.position.x,0,Level.WIDTH),rect.position.y)
-		var end = clampf(rect.end.x,0,Level.WIDTH)
-		draw_rect(Rect2(map_point(start),Vector2(maxf(2,(end-start.x)*sx),4)),Color("6aab22") if rect in platforms else Color("a9e326"))
-	for memory in Level.MEMORIES:
-		if memory.id not in memories:
-			_draw_map_marker(map_point(memory.pos),Color("ff78e7"),4)
-	for at in Level.LOTUSES:
-		_draw_map_marker(map_point(at),Color("ffeab0"),5)
-	_draw_map_marker(map_point(Vector2(Level.PORTAL_X,Level.PORTAL_Y)),Color("f4e8ca"),6)
-	_draw_map_marker(map_point(player.position),Color("24d9e2"),6)
+	if use_rooms:
+		var origin = Vector2(left+20,top+60)
+		# Conexões entre salas (uma linha por par).
+		var drawn: Array = []
+		for r in Level.ROOMS:
+			for e in r["exits"]:
+				var pair = [String(r["id"]), String(e["to"])]
+				pair.sort()
+				var key = pair[0] + "|" + pair[1]
+				if key in drawn:
+					continue
+				drawn.append(key)
+				draw_line(_map_room_center(origin, String(r["id"])), _map_room_center(origin, String(e["to"])), Color("6aab22"), 3)
+		for r in Level.ROOMS:
+			var box = _map_room_box(origin, String(r["id"]))
+			var here = String(r["id"]) == room_id
+			draw_rect(box, Color("1d2f1d") if here else Color("14202a"))
+			draw_rect(box, Color("6aab22") if here else Color("35234f"), false, 2)
+			draw_string(ThemeDB.fallback_font, box.position + Vector2(6,16), String(r["name"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 10, 11, Color("bac5bd"))
+			for m in r["memories"]:
+				if String(m["id"]) not in memories:
+					_draw_map_marker(_map_room_point(origin, String(r["id"]), m["pos"]), Color("ff78e7"), 4)
+			if r["lotus"] != null:
+				_draw_map_marker(_map_room_point(origin, String(r["id"]), r["lotus"]), Color("ffeab0"), 5)
+			if bool(r.get("portal", false)):
+				_draw_map_marker(_map_room_point(origin, String(r["id"]), Vector2(float(r["width"]) - 66.0, 506.0)), Color("f4e8ca"), 6)
+		_draw_map_marker(_map_room_point(origin, room_id, player.position), Color("24d9e2"), 6)
+	else:
+		var sx = 1120.0/Level.WIDTH
+		for region in Level.REGIONS:
+			var x = left+20+region.start*sx
+			draw_line(Vector2(x,top+60),Vector2(x,top+350),Color("35234f"),2)
+			draw_string(ThemeDB.fallback_font,Vector2(x+3,top+51),region.name,HORIZONTAL_ALIGNMENT_LEFT,maxf(30,(region.end-region.start)*sx-8),12,Color("bac5bd"))
+		for rect in platforms + branches:
+			var start = Vector2(clampf(rect.position.x,0,Level.WIDTH),rect.position.y)
+			var end = clampf(rect.end.x,0,Level.WIDTH)
+			draw_rect(Rect2(map_point(start),Vector2(maxf(2,(end-start.x)*sx),4)),Color("6aab22") if rect in platforms else Color("a9e326"))
+		for memory in Level.MEMORIES:
+			if memory.id not in memories:
+				_draw_map_marker(map_point(memory.pos),Color("ff78e7"),4)
+		for at in Level.LOTUSES:
+			_draw_map_marker(map_point(at),Color("ffeab0"),5)
+		_draw_map_marker(map_point(Vector2(Level.PORTAL_X,Level.PORTAL_Y)),Color("f4e8ca"),6)
+		_draw_map_marker(map_point(player.position),Color("24d9e2"),6)
 	draw_string(ThemeDB.fallback_font,Vector2(left+20,top+389),"CIANO  você     DOURADO  luz de oração     ROSA  memória     BRANCO  " + map_portal_label,HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color("bac5bd"))
 
+func _map_room_box(origin: Vector2, id: String) -> Rect2:
+	var r = Level.room(id)
+	return Rect2(origin + Vector2(r["map_rect"].position), r["map_rect"].size)
+
+func _map_room_center(origin: Vector2, id: String) -> Vector2:
+	return _map_room_box(origin, id).get_center()
+
+func _map_room_point(origin: Vector2, id: String, at: Vector2) -> Vector2:
+	var r = Level.room(id)
+	var box = _map_room_box(origin, id)
+	return box.position + Vector2(clampf(at.x, 0, float(r["width"])) / float(r["width"]) * box.size.x, clampf(at.y, 0, 720) / 720.0 * box.size.y)
+
 func map_point(at: Vector2) -> Vector2:
+	if use_rooms:
+		return _map_room_point(Vector2(camera.position.x - 560, camera.position.y - 200), room_id, at)
 	return Vector2(camera.position.x-560+clampf(at.x,0,Level.WIDTH)*1120.0/Level.WIDTH,camera.position.y-186+clampf(at.y,0,720)*0.36)
 
 func _draw_map_marker(at: Vector2, color: Color, radius: int) -> void:
@@ -846,6 +997,23 @@ func _draw_warning(x: float, width: float, alpha: float) -> void:
 		draw_line(Vector2(x - width + i * width / 2, 572), Vector2(x - width + i * width / 2 + 8, 560), Color("ffbd72"), 2)
 
 func _draw_save_lights() -> void:
+	if use_rooms:
+		if room_has_lotus:
+			var at = room_lotus
+			var here = lotus_state != "none" and lotus_at == at
+			var alpha = RAY_ALPHA + sin(clock * 1.6) * 0.05 + (0.06 if here else 0.0)
+			if praying and prayer_at == at:
+				# A luz se intensifica enquanto o druida reza.
+				alpha += 0.22 * clampf(prayer_elapsed / 1.4, 0.0, 1.0)
+			var ray = PixelArt.light_ray(0)
+			draw_texture_rect(ray, PixelArt.light_ray_rect(0, at), false, Color(1, 1, 1, clampf(alpha, 0.0, 0.9)))
+			# Fagulhas sobem dentro do raio.
+			for k in range(4):
+				var p = at + Vector2(sin(clock * 0.9 + k * 1.9) * 34, -14 - fposmod(clock * 16 + k * 37, 150))
+				draw_rect(Rect2(p.snapped(Vector2(4, 4)), Vector2(4, 4)), Color(1.0, 0.91, 0.65, 0.55))
+		if lotus_state != "none":
+			_draw_white_lotus()
+		return
 	for i in range(Level.LOTUSES.size()):
 		var at = Level.LOTUSES[i]
 		var here = lotus_state != "none" and lotus_at == at
