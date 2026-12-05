@@ -1,0 +1,61 @@
+extends RefCounted
+## Capítulos (fases) jogáveis. Cada um diz qual script de mundo usar e os textos que o Main mostra.
+## Para conectar uma fase nova: crie o mundo dela estendendo scripts/world.gd (ver
+## scripts/parte3/world_campos.gd), acrescente uma entrada em LIST e o número dela em ORDER.
+## A parte 2 (em desenvolvimento) entra como 2, entre 1 e 3, sem mexer nas outras entradas.
+
+const LIST = {
+	1: {
+		"world": "res://scripts/world.gd",
+		"title": "Parte 1 · Reino Verdejante",
+		"start": Vector2(130, 490),
+		"trail_region": "REINO VERDEJANTE",
+		"trail_subtitle": "TRILHA DO LÓTUS",
+		"arena_region": "RAÍZES PROFUNDAS",
+		"arena_subtitle": "TATO / PRIMEIRO GUARDIÃO",
+		"boss_name": "Cordyceps, o Hospedeiro",
+		"boss_hp": 180,
+		"intro_notice": "ENCONTRE A LUZ  ·  siga à direita e escute as memórias",
+		"arena_notice": "CORDYCEPS  ·  o hospedeiro da Rede",
+		"reward": "flower",
+		"victory_title": "O primeiro fragmento",
+		"victory_text": "Calêndula adquirida. Use F para curar a dormência do dash.\n\nA gema laranja encontra seu lugar no amuleto. A luz dos olhos vacila. O que ele estava protegendo?",
+		"victory_footer": "FIM DA PRIMEIRA FATIA JOGÁVEL  ·  1 de 5 confrontos",
+		"victory_sound": "bencao_calendula",
+		"retry_label": "Testar a Calêndula · repetir luta",
+	},
+	3: {
+		"world": "res://scripts/parte3/world_campos.gd",
+		"title": "Parte 3 · Campos de Cultivo",
+		"start": Vector2(130, 490),
+		"trail_region": "CELEIRO EM RUÍNAS",
+		"trail_subtitle": "CAMPOS DE CULTIVO",
+		"arena_region": "EIRA DO CORO",
+		"arena_subtitle": "AUDIÇÃO / TERCEIRO GUARDIÃO",
+		"boss_name": "Claviceps, o Coro Envenenado",
+		"boss_hp": 200,
+		"intro_notice": "O CAMPO CANTA  ·  nem todo som diz a verdade; confie no que você vê",
+		"arena_notice": "CLAVICEPS  ·  o Coro Envenenado",
+		"reward": "lavanda",
+		"victory_title": "O terceiro fragmento",
+		"victory_text": "Lavanda adquirida. Use Q para ouvir a verdade por 5 s: os avisos voltam ao lado real e uma seta lilás aponta o golpe.\n\nO coro se cala. O pão do celeiro não vai mais envenenar ninguém. Mas quem semeou o esporão?",
+		"victory_footer": "PARTE 3 CONCLUÍDA  ·  3 de 5 confrontos",
+		"victory_sound": "bencao_lavanda",
+		"retry_label": "Testar a Lavanda · repetir luta",
+	},
+}
+
+const ORDER = [1, 3]
+
+static func has(id: int) -> bool:
+	return LIST.has(id)
+
+static func data(id: int) -> Dictionary:
+	return LIST.get(id, LIST[1])
+
+## Próximo capítulo jogável depois de `id`, ou 0 se não houver.
+static func next_after(id: int) -> int:
+	var index = ORDER.find(id)
+	if index < 0 or index + 1 >= ORDER.size():
+		return 0
+	return ORDER[index + 1]

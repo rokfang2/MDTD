@@ -1,6 +1,5 @@
 extends Node2D
 
-const Level = preload("res://scripts/level_data.gd")
 const Druid = preload("res://scripts/player.gd")
 const Guardian = preload("res://scripts/boss.gd")
 const Art = preload("res://scripts/art.gd")
@@ -14,6 +13,27 @@ signal toast(text: String)
 signal sound(name: String)
 
 var mode = "trail"
+# Fase conectável (capítulos em scripts/chapters.gd). A fase 1 usa os valores abaixo;
+# outras fases estendem este script e trocam os dados, o chefe e os textos antes de _ready.
+var Level = preload("res://scripts/level_data.gd")
+var boss_script = Guardian
+var boss_intro = "CORDYCEPS  ·  o hospedeiro da Rede"
+var boss_death_text = "O HOSPEDEIRO CEDE  ·  a Rede perde sua voz"
+var boss_pain_cue = "cordyceps_dor"
+var memory_prompt = "E  ·  escutar a memória na seiva"
+var portal_prompt = "E  ·  entrar no ninho do Cordyceps"
+var map_title = "RAÍZES DO REINO  ·  Tab para voltar"
+var map_portal_label = "ninho"
+var boss_dying_prompt = "O MICÉLIO SE DESFAZ"
+var boss_silence_text = "O GUARDIÃO SILENCIA  ·  aproxime-se da luz"
+# Desenhos de aviso específicos do Cordyceps (marca laranja e barras do pulso) na arena.
+var cordyceps_tells = true
+var level_region_audio = AudioCues.REGION_AUDIO
+var arena_audio = {"music": "cordyceps", "ambience": "ninho", "roar": "cordyceps_rugido", "space": "ninho"}
+# Lavanda (flor da audição, parte 3): revela a direção real dos avisos por alguns segundos.
+var lavanda = false
+var lavanda_time = 0.0
+var lavanda_cooldown = 0.0
 var player
 var boss
 var camera: Camera2D
@@ -70,15 +90,17 @@ func _ready() -> void:
 	if mode == "trail":
 		var terrain = preload("res://scripts/terrain.gd").new()
 		terrain.mode = mode
+		terrain.Level = Level
 		terrain.z_index = -5
 		add_child(terrain)
 		platforms = Level.ground()
 		branches = Level.branches()
 		for data in Level.ENEMIES:
-			enemies.append({"x":float(data[0]),"y":float(data[1]),"home":float(data[0]),"base_y":float(data[1]),"hp":24,"t":0.0,"kind":data[2],"state":"patrol","timer":1.0,"direction":-1.0,"flash":0.0,"aim":Vector2.ZERO,"moving":false})
+			enemies.append({"x":float(data[0]),"y":float(data[1]),"home":float(data[0]),"base_y":float(data[1]),"hp":24,"t":0.0,"kind":data[2],"state":"patrol","timer":1.0,"direction":-1.0,"flash":0.0,"aim":Vector2.ZERO,"moving":false,"tag":str(data[3]) if data.size() > 3 else ""})
 	else:
 		var terrain = preload("res://scripts/terrain.gd").new()
 		terrain.mode = mode
+		terrain.Level = Level
 		terrain.z_index = -5
 		add_child(terrain)
 		platforms = [Rect2(-50, 590, 1380, 200), Rect2(-60, -500, 60, 1200), Rect2(1280, -500, 60, 1200)]
@@ -123,7 +145,7 @@ func _ready() -> void:
 	camera_target = clampf(player.position.x, 640, Level.WIDTH - 640) if mode == "trail" else 640.0
 	camera.position.x = camera_target
 	if mode == "arena":
-		boss = Guardian.new()
+		boss = boss_script.new()
 		boss.position = Vector2(990, 590)
 		boss.player = player
 		boss.active = true
@@ -135,12 +157,13 @@ func _ready() -> void:
 		boss.collapse_step.connect(_boss_collapse_step)
 		boss.tell_started.connect(_boss_tell)
 		add_child(boss)
-		toast.emit("CORDYCEPS  ·  o hospedeiro da Rede")
+		toast.emit(boss_intro)
 	_setup_audio()
 
 func _setup_audio() -> void:
 	if audio == null:
 		return
+	audio.configure_level(Level, level_region_audio)
 	if mode == "trail":
 		# Memórias são pistas sonoras: um sinal posicional por memória ainda não ouvida (ata 2.3).
 		for item in Level.MEMORIES:
@@ -154,7 +177,7 @@ func _setup_audio() -> void:
 				fly_emitters[i] = audio.make_emitter(self, "mosca_zumbido", Vector2(enemies[i].x, enemies[i].y - 30))
 		audio.enter_trail()
 	else:
-		audio.enter_arena()
+		audio.enter_arena(arena_audio)
 
 func _refresh_lotus_audio() -> void:
 	# O foco de luz ativo soa mais presente que os demais.
@@ -210,6 +233,8 @@ func _physics_process(dt: float) -> void:
 		queue_redraw()
 		return
 	flower_cooldown = maxf(0, flower_cooldown - dt)
+	lavanda_time = maxf(0, lavanda_time - dt)
+	lavanda_cooldown = maxf(0, lavanda_cooldown - dt)
 	pulse_time = maxf(0,pulse_time-dt)
 	_tick_lotus(dt)
 	shake = maxf(0, shake - dt * 25)
@@ -240,6 +265,8 @@ func _physics_process(dt: float) -> void:
 	particles = particles.filter(func(p): return p.life > 0)
 	if Input.is_action_just_pressed("flower") and player.enabled:
 		use_flower()
+	if InputMap.has_action("lavanda") and Input.is_action_just_pressed("lavanda") and player.enabled:
+		use_lavanda()
 	queue_redraw()
 
 func _tick_trail(dt: float) -> void:
@@ -257,7 +284,7 @@ func _tick_trail(dt: float) -> void:
 				activate_lotus(at)
 	for item in Level.MEMORIES:
 		if item.id not in memories and player.position.distance_to(item.pos) < 70:
-			prompt = "E  ·  escutar a memória na seiva"
+			prompt = memory_prompt
 			if Input.is_action_just_pressed("interact") and player.enabled:
 				memories.append(item.id)
 				if memory_emitters.has(item.id):
@@ -266,7 +293,7 @@ func _tick_trail(dt: float) -> void:
 				memory_found.emit(item.id, item.text)
 				sound.emit("memoria_revelada")
 	if absf(player.position.x - Level.PORTAL_X) < 90:
-		prompt = "E  ·  entrar no ninho do Cordyceps"
+		prompt = portal_prompt
 		if Input.is_action_just_pressed("interact") and player.enabled:
 			entered_arena.emit()
 
@@ -455,7 +482,7 @@ func _tick_arena(dt: float) -> void:
 	if boss.active and boss.state != "phase_shift" and player.position.distance_to(boss.position + Vector2(0, -50)) < 80:
 		player.take_damage(1, boss.position)
 	if boss.state == "dying":
-		prompt = "O MICÉLIO SE DESFAZ"
+		prompt = boss_dying_prompt
 	if reward_ready and player.position.distance_to(reward_position) < 140:
 		prompt = "E  ·  orar, acolher o fragmento e salvar"
 		if Input.is_action_just_pressed("interact") and player.enabled:
@@ -487,7 +514,7 @@ func _on_slash(origin: Vector2, direction: float) -> void:
 			burst(origin + Vector2(direction * 70, 0), Color("e0ffc0"), 12)
 			sound.emit("golpe_pesado")
 			if boss.hp > 0 and int(boss.hp / 12.0) % 3 == 0:
-				sound.emit("cordyceps_dor")
+				sound.emit(boss_pain_cue)
 			shake = 3
 
 func _boss_attack(kind: String, target: Vector2, phase: int) -> void:
@@ -557,6 +584,24 @@ func use_flower() -> bool:
 	toast.emit("CALÊNDULA  ·  o tato desperta")
 	return true
 
+func use_lavanda() -> bool:
+	if not lavanda or lavanda_cooldown > 0:
+		return false
+	lavanda_time = 5.0
+	lavanda_cooldown = 12.0
+	burst(player.position + Vector2(0, -40), Color("b9a2ff"), 24)
+	sound.emit("lavanda_revela")
+	toast.emit("LAVANDA  ·  o som não engana por 5 s")
+	return true
+
+## Posição do eco de um aviso. Uma fase pode mentir sobre a direção (Claviceps): o eco vai
+## para o lado espelhado em torno da câmera. O bus Telegraph não usa isto para mentir.
+## Com a Lavanda ativa, a posição volta a ser a real.
+func tell_audio_position(true_position: Vector2, lying: bool) -> Vector2:
+	if not lying or lavanda_time > 0:
+		return true_position
+	return Vector2(2.0 * camera.position.x - true_position.x, true_position.y)
+
 func _boss_death_started() -> void:
 	shots.clear()
 	hazards.clear()
@@ -573,7 +618,7 @@ func _boss_death_started() -> void:
 		reward_x = clampf(boss.position.x-side*260,140,1140)
 	reward_position = Vector2(reward_x,590)
 	shake = 5
-	toast.emit("O HOSPEDEIRO CEDE  ·  a Rede perde sua voz")
+	toast.emit(boss_death_text)
 	if audio != null:
 		audio.boss_dying()
 
@@ -597,7 +642,7 @@ func _boss_defeated() -> void:
 	player.hp = 5
 	reward_ready = true
 	burst(reward_position+Vector2(0,-65),Color("ffc677"),24)
-	toast.emit("O GUARDIÃO SILENCIA  ·  aproxime-se da luz")
+	toast.emit(boss_silence_text)
 	if audio != null:
 		audio.boss_defeated()
 
@@ -610,8 +655,7 @@ func _draw() -> void:
 		_draw_save_lights()
 		for memory in Level.MEMORIES:
 			if memory.id not in memories:
-				var p = memory.pos + Vector2(0, -30 + sin(clock * 3) * 5)
-				_draw_pixel_gem(p, Color("ffe4a4"))
+				_draw_memory(memory)
 		for enemy in enemies:
 			if enemy.hp > 0:
 				_draw_enemy(enemy)
@@ -620,15 +664,15 @@ func _draw() -> void:
 			var p = Vector2(Level.PORTAL_X, Level.PORTAL_Y-42) + Vector2(cos(i * PI / 7 + PI), sin(i * PI / 7 + PI)) * 52
 			draw_rect(Rect2(p.snapped(Vector2(4, 4)), Vector2(8, 12)), Color("58d7dd"))
 	else:
-		if pulse_time > 0:
+		if cordyceps_tells and pulse_time > 0:
 			var reach = (1.0-pulse_time/0.65)*1350
 			for side in [-1,1]:
 				var x = clampf(boss.position.x+side*reach,0,1280)
 				draw_rect(Rect2(Vector2(x,574).snapped(Vector2(4,4)),Vector2(12,16)),Color("d630c9"))
-		if boss != null and boss.state == "tell" and boss.pattern == 2:
+		if cordyceps_tells and boss != null and boss.state == "tell" and boss.pattern == 2:
 			for x in range(20,1260,40):
 				draw_rect(Rect2(x,582,16,4),Color("d630c9"))
-		if boss != null and boss.state == "tell" and boss.pattern == 0:
+		if cordyceps_tells and boss != null and boss.state == "tell" and boss.pattern == 0:
 			_draw_warning(boss.target.x, 85, 0.4)
 		for hazard in hazards:
 			if hazard.delay > 0:
@@ -658,8 +702,17 @@ func _draw() -> void:
 		var pos = Vector2(fposmod(i * 137.0 + sin(clock * 0.3 + i) * 30, w), fposmod(i * 71.0 - clock * (5 + i % 4), 590))
 		draw_rect(Rect2(pos.snapped(Vector2(4, 4)), Vector2(4, 4)), Color(0.7, 1, 0.8, 0.18 + sin(clock + i) * 0.15))
 
+	_draw_level_extras()
 	if mode == "trail" and map_open:
 		_draw_map()
+
+## Ganchos para fases que estendem este script.
+func _draw_level_extras() -> void:
+	pass
+
+func _draw_memory(memory: Dictionary) -> void:
+	var p = memory.pos + Vector2(0, -30 + sin(clock * 3) * 5)
+	_draw_pixel_gem(p, Color("ffe4a4"))
 
 func _draw_enemy(enemy: Dictionary) -> void:
 	var frame = int(enemy.t*(12 if enemy.kind == "fly" else 9))%4 if enemy.moving or enemy.kind == "fly" else 0
@@ -675,7 +728,7 @@ func _draw_map() -> void:
 	var left = camera.position.x - 580
 	var top = camera.position.y - 260
 	draw_rect(Rect2(left,top,1160,420),Color("120a28"))
-	draw_string(ThemeDB.fallback_font,Vector2(left+20,top+27),"RAÍZES DO REINO  ·  Tab para voltar",HORIZONTAL_ALIGNMENT_LEFT,-1,20,Color("f4e8ca"))
+	draw_string(ThemeDB.fallback_font,Vector2(left+20,top+27),map_title,HORIZONTAL_ALIGNMENT_LEFT,-1,20,Color("f4e8ca"))
 	var sx = 1120.0/Level.WIDTH
 	for region in Level.REGIONS:
 		var x = left+20+region.start*sx
@@ -692,7 +745,7 @@ func _draw_map() -> void:
 		_draw_map_marker(map_point(at),Color("ffeab0"),5)
 	_draw_map_marker(map_point(Vector2(Level.PORTAL_X,Level.PORTAL_Y)),Color("f4e8ca"),6)
 	_draw_map_marker(map_point(player.position),Color("24d9e2"),6)
-	draw_string(ThemeDB.fallback_font,Vector2(left+20,top+389),"CIANO  você     DOURADO  luz de oração     ROSA  memória     BRANCO  ninho",HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color("bac5bd"))
+	draw_string(ThemeDB.fallback_font,Vector2(left+20,top+389),"CIANO  você     DOURADO  luz de oração     ROSA  memória     BRANCO  " + map_portal_label,HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color("bac5bd"))
 
 func map_point(at: Vector2) -> Vector2:
 	return Vector2(camera.position.x-560+clampf(at.x,0,Level.WIDTH)*1120.0/Level.WIDTH,camera.position.y-186+clampf(at.y,0,720)*0.36)

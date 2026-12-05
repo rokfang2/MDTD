@@ -63,6 +63,25 @@ const CUES = {
 	"lotus_reafirmado": {"files": ["sfx/lotus_reafirmado.wav"], "db": -7.0},
 	"lotus_renascimento": {"files": ["sfx/lotus_renascimento.wav"], "db": -5.0},
 	"memoria_revelada": {"files": ["sfx/memoria_revelada.wav"], "db": -6.0},
+	# Parte 3 · Campos de Cultivo / Claviceps (audição) ----------------------------------
+	# O Claviceps só mente na DIREÇÃO do aviso (posição, fase II); o clímax sempre cai no golpe.
+	"passo_palha": {"files": ["sfx/passo_palha_01.wav", "sfx/passo_palha_02.wav", "sfx/passo_palha_03.wav"], "db": -12.0, "pitch": 0.07, "gap": 0.08},
+	"tell_coro": {"files": ["sfx/tell_coro.wav"], "bus": "Telegraph", "db": -2.0, "climax": TELL_CLIMAX},
+	"tell_chuva": {"files": ["sfx/tell_chuva.wav"], "bus": "Telegraph", "db": -3.0, "climax": TELL_CLIMAX},
+	"tell_ceifa": {"files": ["sfx/tell_ceifa.wav"], "bus": "Telegraph", "db": -2.0, "climax": TELL_CLIMAX},
+	"tell_grande_coro": {"files": ["sfx/tell_grande_coro.wav"], "bus": "Telegraph", "db": -5.0, "climax": 1.8},
+	# Eco falso do coro (bus SFX, nunca Telegraph): canta do lado espelhado no instante do golpe.
+	"coro_eco": {"files": ["sfx/coro_eco.wav"], "db": -3.0, "climax": TELL_CLIMAX},
+	"coro_onda": {"files": ["sfx/coro_onda.wav"], "db": -3.0, "pitch": 0.03},
+	"esporao_chuva": {"files": ["sfx/esporao_chuva.wav"], "db": -5.0, "pitch": 0.04},
+	"ceifa_corte": {"files": ["sfx/ceifa_corte.wav"], "db": -4.0, "pitch": 0.03},
+	"claviceps_pouso": {"files": ["sfx/claviceps_pouso.wav"], "db": -3.0, "pitch": 0.03},
+	"grande_coro_explode": {"files": ["sfx/grande_coro_explode.wav"], "db": -2.0},
+	"claviceps_rugido": {"files": ["sfx/claviceps_rugido.wav"], "db": -4.0},
+	"claviceps_dor": {"files": ["sfx/claviceps_dor.wav"], "db": -7.0, "pitch": 0.06, "gap": 0.6},
+	"esporao_impacto": {"files": ["sfx/esporao_impacto.wav"], "db": -6.0, "pitch": 0.05},
+	"lavanda_revela": {"files": ["sfx/lavanda_revela.wav"], "db": -6.0},
+	"bencao_lavanda": {"files": ["sfx/bencao_lavanda.wav"], "bus": "Music", "db": -3.0},
 	# Interface ----------------------------------------------------------------------
 	"ui_mover": {"files": ["sfx/menu_mover.wav"], "bus": "UI", "db": -4.0, "gap": 0.05},
 	"ui_confirmar": {"files": ["sfx/menu_confirmar.wav"], "bus": "UI", "db": -2.0, "gap": 0.05},
@@ -81,6 +100,11 @@ const MUSIC = {
 	# Chefe: trilha tensa (batimento, clusters dissonantes, trítono). A versão rítmica anterior segue em assets/audio/music/combate_cordyceps*.ogg.
 	"cordyceps": {"file": "music/combate_cordyceps_tenso.ogg", "layer": "music/combate_cordyceps_tenso_fase2.ogg", "db": -3.0, "layer_db": -2.0},
 	"flor": {"file": "music/flor_sagrada_encontro.ogg", "db": -4.0},
+	# Parte 3
+	"campos": {"file": "music/musica_campos.ogg", "layer": "music/campos_perigo.ogg", "db": -4.0, "layer_db": -3.0},
+	"claviceps": {"file": "music/combate_claviceps.ogg", "layer": "music/combate_claviceps_fase2.ogg", "db": -3.0, "layer_db": -2.0},
+	# Falsa calma do grande coro: o aviso real segue no bus Telegraph e o pulso visual marca o golpe.
+	"claviceps_calma": {"file": "music/claviceps_falsa_calma.ogg", "db": -4.0},
 }
 
 const AMBIENCE = {
@@ -88,6 +112,8 @@ const AMBIENCE = {
 	"raizes": {"file": "ambience/amb_raizes.ogg", "db": -2.0},
 	"galerias": {"file": "ambience/amb_galerias.ogg", "db": 0.0},
 	"ninho": {"file": "ambience/amb_ninho.ogg", "db": -2.0},
+	"campo": {"file": "ambience/amb_campo.ogg", "db": -2.0},
+	"moinho": {"file": "ambience/amb_moinho.ogg", "db": -2.0},
 }
 
 # Loops posicionais (AudioStreamPlayer2D), em WAV com loop exato (chunk smpl); range em px a partir da câmera.
@@ -98,6 +124,8 @@ const LOOPS = {
 	"lotus_foco": {"file": "loops/lotus_foco.wav", "db": -14.0, "range": 520.0, "attenuation": 1.8},
 	"lotus_oracao": {"file": "loops/lotus_oracao.wav", "db": -10.0},
 	"mosca_zumbido": {"file": "loops/mosca_zumbido.wav", "db": -16.0, "range": 900.0, "attenuation": 1.5},
+	"memoria_sino": {"file": "loops/memoria_sino.wav", "db": -9.0, "range": 620.0, "attenuation": 1.6},
+	"memoria_palha": {"file": "loops/memoria_palha.wav", "db": -8.0, "range": 620.0, "attenuation": 1.6},
 }
 
 const VOICES = {
@@ -121,13 +149,31 @@ const SPACES = {
 	"raizes": {"room": 0.5, "wet": 0.12, "damping": 0.55, "predelay": 25.0},
 	"caverna": {"room": 0.85, "wet": 0.32, "damping": 0.35, "predelay": 70.0},
 	"ninho": {"room": 0.7, "wet": 0.2, "damping": 0.45, "predelay": 45.0},
+	"campo": {"room": 0.3, "wet": 0.05, "damping": 0.75, "predelay": 8.0},
+	"celeiro": {"room": 0.55, "wet": 0.15, "damping": 0.5, "predelay": 30.0},
+	"moinho": {"room": 0.65, "wet": 0.2, "damping": 0.45, "predelay": 40.0},
+	"eira": {"room": 0.45, "wet": 0.1, "damping": 0.6, "predelay": 20.0},
 }
+
+# Parte 3: uma entrada por região de scripts/parte3/level_campos.gd. "low_y" troca superfície e eco
+# nos pisos baixos (poço do moinho).
+const PART3_REGION_AUDIO = [
+	{"music": "campos", "ambience": "campo", "surface": "palha", "space": "celeiro"},
+	{"music": "campos", "ambience": "campo", "surface": "palha", "space": "campo"},
+	{"music": "campos", "ambience": "moinho", "surface": "terra", "space": "moinho", "low_y": 560.0, "low_surface": "palha", "low_space": "celeiro"},
+	{"music": "campos", "ambience": "campo", "surface": "palha", "space": "eira"},
+]
+const PART3_TELLS = {"coro": "tell_coro", "chuva": "tell_chuva", "ceifa": "tell_ceifa", "salto": "tell_coro", "grande_coro": "tell_grande_coro"}
+const PART3_STRIKES = {"coro": "coro_onda", "chuva": "esporao_chuva", "ceifa": "ceifa_corte", "salto": "claviceps_pouso", "grande_coro": "grande_coro_explode"}
 
 # Sinal sonoro de cada memória, conforme o objeto/tema do texto (ata 2.3: pista sem poluir a tela).
 const MEMORY_LOOP = {
 	"roots": "memoria_seiva", "sap": "memoria_seiva", "bridge": "memoria_seiva",
 	"border": "memoria_madeira", "canopy": "memoria_madeira", "rings": "memoria_madeira",
 	"echo": "memoria_sussurro", "threshold": "memoria_sussurro",
+	# Parte 3: o som combina com o objeto (palha, sino, madeira do moinho, voz no pão).
+	"c3_espantalho": "memoria_palha", "c3_espiga": "memoria_palha", "c3_saco": "memoria_palha",
+	"c3_sino": "memoria_sino", "c3_moinho": "memoria_madeira", "c3_pao": "memoria_sussurro",
 }
 
 const ENEMY_SOUNDS = {

@@ -1,6 +1,7 @@
 extends Node2D
 
 const World = preload("res://scripts/world.gd")
+const Chapters = preload("res://scripts/chapters.gd")
 const AudioDirector = preload("res://scripts/audio_director.gd")
 const AudioCues = preload("res://scripts/audio_cues.gd")
 const OriginalMenu = preload("res://scenes/main_menu.tscn")
@@ -26,6 +27,9 @@ var save_data: Dictionary = {}
 var checkpoint = Vector2(130, 490)
 var memories: Array[String] = []
 var flower = false
+# Capítulo atual (scripts/chapters.gd) e flor da parte 3.
+var chapter = 1
+var lavanda = false
 var title_font: SystemFont
 var sfx: AudioStreamPlayer
 var ambience: AudioStreamPlayer
@@ -59,7 +63,14 @@ func _ready() -> void:
 	_read_save()
 	show_menu()
 	var args = OS.get_cmdline_user_args()
-	if "--arena" in args:
+	if "--parte3-arena" in args:
+		chapter = 3
+		start_world("arena")
+	elif "--parte3" in args:
+		chapter = 3
+		checkpoint = Chapters.data(3).start
+		start_world("trail")
+	elif "--arena" in args:
 		start_world("arena")
 	elif "--trail" in args:
 		start_world("trail")
@@ -70,7 +81,7 @@ func _ready() -> void:
 		_capture.call_deferred()
 
 func _setup_inputs() -> void:
-	var bindings = {"left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "jump": [KEY_SPACE, KEY_W, KEY_UP], "dash": [KEY_SHIFT, KEY_K], "attack": [KEY_J, KEY_X], "down": [KEY_S, KEY_DOWN], "map": [KEY_TAB], "interact": [KEY_E], "flower": [KEY_F], "pause": [KEY_ESCAPE], "mute": [KEY_M]}
+	var bindings = {"left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "jump": [KEY_SPACE, KEY_W, KEY_UP], "dash": [KEY_SHIFT, KEY_K], "attack": [KEY_J, KEY_X], "down": [KEY_S, KEY_DOWN], "map": [KEY_TAB], "interact": [KEY_E], "flower": [KEY_F], "lavanda": [KEY_Q], "pause": [KEY_ESCAPE], "mute": [KEY_M]}
 	for action in bindings:
 		if not InputMap.has_action(action):
 			InputMap.add_action(action)
@@ -225,25 +236,40 @@ func show_controls() -> void:
 	_panel(ui, Rect2(230, 75, 820, 575), Color(0.035, 0.075, 0.1, 0.97))
 	_label(ui, "A memória do corpo", Vector2(280, 105), 38, CREAM, 720, true)
 	_label(ui, "Cada movimento é uma escolha. Cada luz, um retorno.", Vector2(282, 165), 18, MINT)
-	var rows = [["A / D   ou   ← / →", "Mover"], ["Espaço / W / ↑", "Pular · solte antes para um salto curto"], ["Shift / K", "Dash · invulnerabilidade breve"], ["J / X / clique esquerdo", "Lâmina de espinho"], ["E", "Luz de oração, memórias e passagem"], ["F", "Calêndula · após derrotar o guardião"], ["Esc   /   M", "Pausa   /   ativar ou silenciar som"]]
+	var rows = [["A / D   ou   ← / →", "Mover"], ["Espaço / W / ↑", "Pular · solte antes para um salto curto"], ["Shift / K", "Dash · invulnerabilidade breve"], ["J / X / clique esquerdo", "Lâmina de espinho"], ["E", "Luz de oração, memórias e passagem"], ["F", "Calêndula · após derrotar o guardião"], ["Q", "Lavanda · após derrotar o Claviceps (parte 3)"], ["Esc   /   M", "Pausa   /   ativar ou silenciar som"]]
 	for i in range(rows.size()):
-		_label(ui, rows[i][0], Vector2(285, 222 + i * 41), 17, CREAM, 280)
-		_label(ui, rows[i][1], Vector2(565, 222 + i * 41), 17, Color("b5c7be"), 460)
+		_label(ui, rows[i][0], Vector2(285, 214 + i * 38), 17, CREAM, 280)
+		_label(ui, rows[i][1], Vector2(565, 214 + i * 38), 17, Color("b5c7be"), 460)
 	_button(ui, "Voltar", Vector2(282, 557), show_menu, true, 230).grab_focus()
 
 func new_game() -> void:
-	checkpoint = Vector2(130, 490)
+	chapter = Chapters.ORDER[0]
+	checkpoint = Chapters.data(chapter).start
 	memories.clear()
 	flower = false
+	lavanda = false
 	start_world("trail")
 	audio.play("lotus_renascimento")
-	show_notice("ENCONTRE A LUZ  ·  siga à direita e escute as memórias", 5)
+	show_notice(Chapters.data(chapter).intro_notice, 5)
+
+## Começa um capítulo do início (ex.: da tela de vitória da parte 1 para a parte 3) e salva.
+func start_chapter(id: int) -> void:
+	chapter = id
+	checkpoint = Chapters.data(id).start
+	_write_save()
+	start_world("trail")
+	audio.play("lotus_renascimento")
+	show_notice(Chapters.data(id).intro_notice, 5)
 
 func continue_game() -> void:
 	var saved = save_data.get("checkpoint", [130, 490])
 	checkpoint = Vector2(float(saved[0]), float(saved[1]))
 	memories.assign(save_data.get("memories", []))
 	flower = bool(save_data.get("flower", false))
+	lavanda = bool(save_data.get("lavanda", false))
+	# Saves antigos não têm capítulo: são da parte 1.
+	var saved_chapter = int(save_data.get("chapter", 1))
+	chapter = saved_chapter if Chapters.has(saved_chapter) else 1
 	start_world("trail")
 	audio.play("lotus_renascimento")
 
@@ -252,13 +278,15 @@ func start_world(mode: String) -> void:
 	if world != null and is_instance_valid(world):
 		remove_child(world)
 		world.queue_free()
-	world = World.new()
+	var info = Chapters.data(chapter)
+	world = load(info.world).new()
 	world.mode = mode
 	world.audio = audio
 	world.checkpoint = checkpoint
 	world.checkpoint_lit = checkpoint.x > 1000
 	world.memories.assign(memories)
 	world.flower = flower
+	world.lavanda = lavanda
 	world.entered_arena.connect(func(): start_world.call_deferred("arena"))
 	world.checkpoint_activated.connect(func(at): checkpoint = at; _write_save())
 	world.memory_found.connect(_memory_found)
@@ -271,7 +299,7 @@ func start_world(mode: String) -> void:
 	add_child(world)
 	world.player.died.connect(_death)
 	if mode == "arena":
-		show_notice("CORDYCEPS  ·  o hospedeiro da Rede", 3)
+		show_notice(info.arena_notice, 3)
 
 func _build_hud(mode: String) -> void:
 	_clear(hud)
@@ -279,11 +307,12 @@ func _build_hud(mode: String) -> void:
 	_label(card, "O INVOCADO", Vector2(17, 10), 12, MINT, 300)
 	health_label = _label(card, "", Vector2(17, 30), 26, CREAM, 300)
 	status_label = _label(hud, "", Vector2(32, 125), 16, CREAM, 800)
-	var region = "REINO VERDEJANTE" if mode == "trail" else "RAÍZES PROFUNDAS"
+	var info = Chapters.data(chapter)
+	var region = info.trail_region if mode == "trail" else info.arena_region
 	var label = _label(hud, region, Vector2(850, 30), 16, CREAM, 400)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	region_label = label
-	label = _label(hud, "TRILHA DO LÓTUS" if mode == "trail" else "TATO / PRIMEIRO GUARDIÃO", Vector2(830, 57), 12, MINT, 420)
+	label = _label(hud, info.trail_subtitle if mode == "trail" else info.arena_subtitle, Vector2(830, 57), 12, MINT, 420)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	notice_label = _label(hud, "", Vector2(230, 147), 17, CREAM, 820)
 	notice_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -294,14 +323,17 @@ func _build_hud(mode: String) -> void:
 	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	prompt_label.add_theme_color_override("font_shadow_color", Color.BLACK)
 	prompt_label.add_theme_constant_override("shadow_offset_y", 2)
-	_label(hud, "A D  mover     Espaço  pular     Shift  dash     J / clique  atacar     E  interagir     Esc  pausa", Vector2(280, 687), 13, Color("bbd1c6"), 990)
+	var keys = "A D  mover     Espaço  pular     Shift  dash     J / clique  atacar     E  interagir     Esc  pausa"
+	if lavanda:
+		keys += "     Q  Lavanda"
+	_label(hud, keys, Vector2(280 if not lavanda else 230, 687), 13, Color("bbd1c6"), 1040)
 	if mode == "arena":
-		boss_name = _label(hud, "Cordyceps, o Hospedeiro", Vector2(320, 624), 19, CREAM, 640, true)
+		boss_name = _label(hud, info.boss_name, Vector2(320, 624), 19, CREAM, 640, true)
 		boss_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		boss_bar = ProgressBar.new()
 		boss_bar.position = Vector2(320, 659)
 		boss_bar.size = Vector2(640, 10)
-		boss_bar.max_value = 180
+		boss_bar.max_value = info.boss_hp
 		boss_bar.show_percentage = false
 		var fill = StyleBoxFlat.new()
 		fill.bg_color = Color("b5a7dc")
@@ -330,6 +362,8 @@ func _update_hud(dt: float) -> void:
 		status += "← CONTROLES INVERTIDOS →   "
 	if flower:
 		status += "F · Calêndula " + ("pronta" if world.flower_cooldown <= 0 else "%.0fs" % world.flower_cooldown)
+	if lavanda:
+		status += "   Q · Lavanda " + ("ativa %.0fs" % world.lavanda_time if world.lavanda_time > 0 else ("pronta" if world.lavanda_cooldown <= 0 else "%.0fs" % world.lavanda_cooldown))
 	if world.mode == "trail":
 		status += "   Tab · mapa   S + Espaço · descer raiz"
 	if world.map_open:
@@ -397,7 +431,12 @@ func _memory_found(id: String, text: String) -> void:
 	# A memória fala com a voz da seiva enquanto a trilha recua (ata 4.1: sons de fala).
 	audio.set_focus("memory")
 	audio.speak("seiva", parts[1], id.hash())
-	_label(ui, "PERCEPÇÃO  ·  %d / %d memórias escutadas" % [memories.size(),world.Level.MEMORIES.size()], Vector2(347, 381), 14, MINT, 590)
+	# Conta só as memórias desta fase (o save guarda as de todas).
+	var heard = 0
+	for item in world.Level.MEMORIES:
+		if item.id in memories:
+			heard += 1
+	_label(ui, "PERCEPÇÃO  ·  %d / %d memórias escutadas" % [heard, world.Level.MEMORIES.size()], Vector2(347, 381), 14, MINT, 590)
 	_button(ui, "Guardar a memória", Vector2(347, 470), resume_game, true, 330).grab_focus()
 
 func _death() -> void:
@@ -413,20 +452,32 @@ func _respawn() -> void:
 	audio.play("lotus_renascimento")
 
 func _victory() -> void:
-	flower = true
-	world.flower = true
+	var info = Chapters.data(chapter)
+	if info.reward == "lavanda":
+		lavanda = true
+		world.lavanda = true
+	else:
+		flower = true
+		world.flower = true
 	_write_save()
 	state = "victory"
 	world.process_mode = Node.PROCESS_MODE_DISABLED
-	var blessing = "Calêndula adquirida. Use F para curar a dormência do dash.\n\nA gema laranja encontra seu lugar no amuleto. A luz dos olhos vacila. O que ele estava protegendo?"
-	_overlay("O primeiro fragmento", blessing, Color("c9a227"))
+	var blessing: String = info.victory_text
+	_overlay(info.victory_title, blessing, Color("c9a227") if info.reward == "flower" else Color("9d7fd6"))
 	# Bênção da flor sagrada: a flor fala com voz própria sobre a trilha do encontro.
 	audio.set_focus("blessing")
-	audio.play("bencao_calendula")
+	audio.play(info.victory_sound)
 	audio.speak("flor", blessing, 7)
-	_label(ui, "FIM DA PRIMEIRA FATIA JOGÁVEL  ·  1 de 5 confrontos", Vector2(347, 422), 13, MINT, 590)
-	_button(ui, "Testar a Calêndula · repetir luta", Vector2(347, 460), func(): start_world("arena"), true, 390).grab_focus()
-	_button(ui, "Menu", Vector2(753, 460), show_menu, false, 150)
+	_label(ui, info.victory_footer, Vector2(347, 422), 13, MINT, 590)
+	var next = Chapters.next_after(chapter)
+	if next != 0:
+		# A próxima fase pronta (a parte 2 entra aqui quando estiver em ORDER).
+		_button(ui, "Seguir · " + Chapters.data(next).title, Vector2(347, 460), func(): start_chapter(next), true, 390).grab_focus()
+		_button(ui, "Repetir luta", Vector2(753, 460), func(): start_world("arena"), false, 150)
+		_button(ui, "Menu", Vector2(753, 512), show_menu, false, 150)
+	else:
+		_button(ui, info.retry_label, Vector2(347, 460), func(): start_world("arena"), true, 390).grab_focus()
+		_button(ui, "Menu", Vector2(753, 460), show_menu, false, 150)
 
 func _read_save() -> void:
 	if not FileAccess.file_exists(SAVE_PATH):
@@ -440,7 +491,7 @@ func _read_save() -> void:
 func _write_save() -> void:
 	if not persist_progress:
 		return
-	save_data = {"version": 1, "checkpoint": [checkpoint.x, checkpoint.y], "memories": memories, "flower": flower}
+	save_data = {"version": 1, "chapter": chapter, "checkpoint": [checkpoint.x, checkpoint.y], "memories": memories, "flower": flower, "lavanda": lavanda}
 	var file = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(save_data))

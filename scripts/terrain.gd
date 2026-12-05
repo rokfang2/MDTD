@@ -1,6 +1,6 @@
 extends Node2D
 
-const Level = preload("res://scripts/level_data.gd")
+var Level = preload("res://scripts/level_data.gd")
 const Atlas = preload("res://scripts/style_atlas.gd")
 const EnvironmentArt = preload("res://scripts/style_environment.gd")
 var mode = "trail"
@@ -24,6 +24,7 @@ func _ready() -> void:
 	branch_art = _branch_texture(400)
 	var soil = preload("res://scripts/soil_layer.gd").new()
 	soil.mode = mode
+	soil.Level = Level
 	soil.z_index = -1
 	add_child(soil)
 	var background = Sprite2D.new()

@@ -40,6 +40,7 @@ O repositório contém os recursos usados pelo projeto; a pasta `.godot/` é rec
 | Esc | Pausa |
 | M | Áudio |
 | F | Calêndula, após obtê-la |
+| Q | Lavanda, após derrotar o Claviceps (parte 3) |
 
 A oração acontece na posição do personagem; dano a interrompe. Memórias entram no save na próxima oração. A recompensa do chefe também exige oração. **Start Game** começa uma nova jornada; uma gravação posterior substitui o progresso local anterior.
 
@@ -54,6 +55,8 @@ A oração acontece na posição do personagem; dano a interrompe. Memórias ent
 | `assets/fonts/`, `assets/textures/` | Fontes e imagens de fundo do menu original |
 | `art/` | Arte de origem, que o jogo não carrega: referência do estilo, especificações de animação e prompts de geração |
 | `art/flowers/` | Arte conceitual e folha de sprites de cada flor sagrada (2048 px) |
+| `scripts/chapters.gd`, `scripts/parte3/` | Capítulos (fases) e a parte 3 · Campos de Cultivo, com o chefe Claviceps |
+| `docs/fases/` | Documento de cada fase (regiões, memórias, chefe, como conectar a próxima) |
 | `docs/gdd/` | Game Design Document v2 (narrativa, mundo, chefes, flores e finais) |
 | `docs/AUDIO_MAP.md` | Sons por cenário e função, regras de mixagem e diretrizes para os próximos chefes |
 | `docs/review/` | Guia e relatórios das revisões de qualidade |

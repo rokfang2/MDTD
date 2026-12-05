@@ -1,3 +1,38 @@
+# Parte 3 · Campos de Cultivo / Claviceps (2026-12-04)
+
+Pedido: criar a fase da parte 3 completa, seguindo o GDD v2, a ata de 27/10 e o padrão do projeto. A parte 2 está com outro membro do grupo, então as mudanças nos arquivos compartilhados são só ganchos.
+
+O que entrou:
+- **Capítulos:** `scripts/chapters.gd` define os capítulos 1 e 3, e a parte 2 entra entre eles.
+- **Fase:** `scripts/parte3/` traz dados, mundo, chefe, arte gerada e fundo.
+- **Áudio:** 27 arquivos novos, gerados por `tools/audio_gen/{compose_parte3,parte3_sfx}.py`.
+- **Teste:** suíte `tests/parte3_campos.gd`, já no runner.
+- **Documentação:** `docs/fases/parte3_campos_de_cultivo.md`.
+
+Evidência produzida aqui, sem o motor:
+- **Sintaxe:** gdparse em todos os .gd.
+- **Alturas:** degraus do chão de no máximo 72 px, conferidos por script; memórias, lótus e passagem apoiadas em superfícies.
+- **Clímax dos avisos medido:**
+  - tell_coro 1,37 s, tell_chuva 1,36 s, tell_ceifa 1,37 s (catálogo: 1,36);
+  - tell_grande_coro 1,81 s (catálogo: 1,8).
+- **Camadas e loops:** cada camada tem a mesma duração da base (campos 45,714 s; claviceps 60,000 s). As emendas não têm salto anômalo; o HF alto na emenda do combate vem do taiko no tempo 1.
+- **Revisão:** revisor separado com análise estática; as constatações e correções estão abaixo.
+
+O revisor separado não encontrou bloqueio: nada que impeça compilar ou rodar, e todos os ataques são desviáveis com as constantes do druida. Correções aplicadas a partir do relatório:
+- **Chuva atravessava galhos baixos.** Ficar sob um galho baixo não protegia da chuva da trilha. Agora o grão para na superfície e não fere quem está embaixo.
+- **Pulso magenta do Cordyceps no grande coro.** O desenho do pulso agora depende de `cordyceps_tells`; o grande coro usa explosão lilás.
+- **Eco do corista inaudível perto do centro da tela.** O eco era espelhado em torno da câmera, então um corista no centro ficava com o eco quase no mesmo lugar. Agora o espelho é em torno do druida, a pelo menos 200 px; a arena continua espelhando na borda oposta.
+- **Ajustes menores:** `tell_log` limitado a 64 entradas; altura dos colmos com `posmod`.
+- **Layout da vitória da parte 1:** conferido, os botões cabem na moldura.
+
+Limites:
+- **Godot não executado.** A suíte `parte3_campos` e as demais não rodaram aqui.
+- **Antes do merge:** rode `python tools/check_project.py` e jogue a fase (`-- --parte3`).
+- **`.import` dos áudios novos:** são criados no primeiro import.
+- **Arte procedural e balanceamento:** ainda não passaram por playtest.
+
+---
+
 # Áudio integrado — ata de 27/10 (2026-11-10)
 
 Pedido: fazer as tarefas de áudio da ata, integradas ao jogo e coerentes com as demais frentes (lótus/oração, memórias no cenário, regiões, chefes) e com o GDD v2.
