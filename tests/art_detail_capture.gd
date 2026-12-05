@@ -28,6 +28,13 @@ func _run() -> void:
 	await process_frame
 	game.new_game()
 	await frames(2)
+	# O novo jogo nasce no santuário; a saída dele leva direto à trilha.
+	game.world.player.position = Vector2(1220, 590)
+	await frames(2)
+	Input.action_press("interact")
+	await frames(2)
+	Input.action_release("interact")
+	await frames(4)
 	game.hud.visible = false
 	game.ui.visible = false
 	root.content_scale_size = Vector2i(640,360)

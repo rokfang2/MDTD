@@ -83,6 +83,13 @@ func _run() -> void:
 	# Nova jornada: nasce do lótus, Reino Verdejante, sinais posicionais.
 	game.new_game()
 	await frames(4)
+	# O novo jogo nasce no santuário; a saída dele leva direto à trilha.
+	game.world.player.position = Vector2(1220, 590)
+	await frames(2)
+	Input.action_press("interact")
+	await frames(2)
+	Input.action_release("interact")
+	await frames(4)
 	var world = game.world
 	var player = world.player
 	player.invulnerable = 999.0

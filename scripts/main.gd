@@ -251,9 +251,9 @@ func new_game() -> void:
 	memories.clear()
 	flower = false
 	lavanda = false
-	start_world("trail")
+	# Novo jogo nasce no Santuário do Lótus; a saída dele leva à trilha.
+	start_world("sanctuary")
 	audio.play("lotus_renascimento")
-	show_notice(Chapters.data(chapter).intro_notice, 5)
 
 ## Travessia até o próximo capítulo: mapa do reino com o trajeto e falas; depois começa a fase.
 func start_travel(id: int) -> void:
@@ -332,6 +332,7 @@ func start_world(mode: String) -> void:
 	world.flower = flower
 	world.lavanda = lavanda
 	world.entered_arena.connect(func(): start_world.call_deferred("arena"))
+	world.entered_trail.connect(func(): start_world.call_deferred("trail"))
 	world.checkpoint_activated.connect(func(at): checkpoint = at; _write_save())
 	world.memory_found.connect(_memory_found)
 	world.reward_claimed.connect(_victory)
@@ -365,11 +366,12 @@ func _build_hud(mode: String) -> void:
 	health_label.add_theme_constant_override("shadow_offset_y", 2)
 	status_label = _label(hud, "", Vector2(32, 138), 16, CREAM, 800)
 	var info = Chapters.data(chapter)
-	var region = info.trail_region if mode == "trail" else info.arena_region
+	var region = info.trail_region if mode == "trail" else (String(info.get("sanctuary_region", "SANTUÁRIO DO LÓTUS")) if mode == "sanctuary" else info.arena_region)
 	var label = _label(hud, region, Vector2(850, 30), 16, CREAM, 400)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	region_label = label
-	label = _label(hud, info.trail_subtitle if mode == "trail" else info.arena_subtitle, Vector2(830, 57), 12, MINT, 420)
+	var subtitle = info.trail_subtitle if mode == "trail" else (String(info.get("sanctuary_subtitle", "ONDE O DRUIDA NASCE")) if mode == "sanctuary" else info.arena_subtitle)
+	label = _label(hud, subtitle, Vector2(830, 57), 12, MINT, 420)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	notice_label = _label(hud, "", Vector2(230, 162), 17, CREAM, 820)
 	notice_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

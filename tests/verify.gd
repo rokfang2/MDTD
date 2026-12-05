@@ -38,6 +38,13 @@ func _run() -> void:
 	check(game.state == "menu", "menu inicial")
 	game.new_game()
 	await frames(20)
+	check(game.world.mode == "sanctuary", "novo jogo nasce no santuário")
+	# A saída do santuário leva direto à primeira fase.
+	game.world.player.position = Vector2(1220, 590)
+	await frames(3)
+	await press("interact")
+	await frames(5)
+	check(game.world.mode == "trail", "santuário leva direto à primeira fase")
 	var player = game.world.player
 	check(player.is_on_floor(), "personagem nasce sobre o chão")
 	var start_x = player.position.x

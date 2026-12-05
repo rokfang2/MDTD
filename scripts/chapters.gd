@@ -12,6 +12,8 @@ const LIST = {
 		"start": Vector2(130, 490),
 		"trail_region": "REINO VERDEJANTE",
 		"trail_subtitle": "TRILHA DO LÓTUS",
+		"sanctuary_region": "SANTUÁRIO DO LÓTUS",
+		"sanctuary_subtitle": "ONDE O DRUIDA NASCE",
 		"arena_region": "RAÍZES PROFUNDAS",
 		"arena_subtitle": "TATO / PRIMEIRO GUARDIÃO",
 		"boss_name": "Cordyceps, o Hospedeiro",
