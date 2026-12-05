@@ -1,5 +1,5 @@
 extends Node2D
-const Level = preload("res://scripts/level_data.gd")
+var Level = preload("res://scripts/level_data.gd")
 const Atlas = preload("res://scripts/style_atlas.gd")
 var mode = "trail"
 var texture: Texture2D

@@ -3,7 +3,7 @@
 
 Requisitos: Python 3 + numpy + scipy + ffmpeg (libvorbis). Não é necessário para jogar.
     python tools/audio_gen/build.py            # tudo
-    python tools/audio_gen/build.py sfx amb    # partes: sfx, amb, music
+    python tools/audio_gen/build.py sfx amb    # partes: sfx, amb, music, parte3
 """
 import os
 import shutil
@@ -36,6 +36,10 @@ MUSIC = [
     ("compose_cordyceps.py", [], "combate_cordyceps"), ("compose_cordyceps.py", ["--fase2"], "combate_cordyceps_fase2"),
     ("compose_cordyceps_tenso.py", [], "combate_cordyceps_tenso"), ("compose_cordyceps_tenso.py", ["--fase2"], "combate_cordyceps_tenso_fase2"),
     ("compose_flor.py", [], "flor_sagrada_encontro"),
+    # Parte 3 · Campos de Cultivo / Claviceps (camadas com o mesmo comprimento da base).
+    ("compose_parte3.py", ["campos"], "musica_campos"), ("compose_parte3.py", ["campos_perigo"], "campos_perigo"),
+    ("compose_parte3.py", ["claviceps"], "combate_claviceps"), ("compose_parte3.py", ["claviceps_fase2"], "combate_claviceps_fase2"),
+    ("compose_parte3.py", ["claviceps_calma"], "claviceps_falsa_calma"),
 ]
 
 
@@ -59,6 +63,8 @@ def main(parts):
         run("sfx_ata.py", [os.path.join(DEST, "sfx"), os.path.join(DEST, "voice")])
     if "amb" in parts:
         run("ambience.py", [os.path.join(DEST, "ambience"), os.path.join(DEST, "loops"), os.path.join(tmp, "amb")])
+    if "parte3" in parts:
+        run("parte3_sfx.py", [os.path.join(DEST, "sfx"), os.path.join(DEST, "ambience"), os.path.join(DEST, "loops"), os.path.join(tmp, "p3")])
     if "music" in parts:
         for script, args, name in MUSIC:
             wav = os.path.join(tmp, name + ".wav")
@@ -69,4 +75,4 @@ def main(parts):
 
 
 if __name__ == "__main__":
-    main(set(sys.argv[1:]) or {"sfx", "amb", "music"})
+    main(set(sys.argv[1:]) or {"sfx", "amb", "music", "parte3"})

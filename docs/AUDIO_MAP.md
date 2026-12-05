@@ -121,8 +121,16 @@ São falas por sílabas, sem palavras reais. Ficam legíveis em qualquer idioma 
 
 A API é `audio.speak(voz, texto, semente)` e serve também para futuras flores e NPCs.
 
-## 5. Próximo chefe associado à audição (Claviceps) — diretriz
-O GDD prevê música falsa antes de ataque forte e áudio direcional mentiroso. Para não quebrar a leitura:
+## 5. Claviceps (audição) — implementado na parte 3
+Implementação, em `scripts/parte3/world_campos.gd` e `docs/fases/parte3_campos_de_cultivo.md`:
+- **Música:** trilha `campos` (com camada `campos_perigo`), combate `claviceps` (com camada de fase II) e a falsa calma `claviceps_calma`.
+- **Ambientes e superfícies:** ambientes `campo` e `moinho`; passo `passo_palha`; ecos `campo`, `celeiro`, `moinho` e `eira`.
+- **Avisos e golpes:** `tell_coro`, `tell_chuva`, `tell_ceifa` e `tell_grande_coro` (este com clímax em 1,8 s); golpes `coro_onda`, `esporao_chuva`, `ceifa_corte`, `claviceps_pouso` e `grande_coro_explode`.
+- **Mentira direcional:** o Telegraph toca centrado e o `coro_eco` (bus SFX) canta do lado espelhado. Isso vale para os coristas da trilha e para a ceifa da fase II.
+- **Lavanda:** `lavanda_revela` (Q); com ela, o eco some e o aviso soa do lugar real. A bênção é `bencao_lavanda`.
+- **Memórias:** loops `memoria_palha` e `memoria_sino`, além dos já existentes.
+
+Diretriz original, seguida na implementação. O GDD prevê música falsa antes de ataque forte e áudio direcional mentiroso. Para não quebrar a leitura:
 - **O bus Telegraph nunca mente.** Aviso verdadeiro, centrado, com clímax no golpe e acompanhado do pulsar visual sincronizado (GDD §7.3).
 - A mentira fica só em Music e Ambience: tema calmo falso (como `boss_claviceps_falsa_calma` do pack v1), panorama trocado e eco em outra direção.
 - A Lavanda (GDD §6) pode ser implementada como "Telegraph em destaque": abaixa Music/Ambience por alguns segundos com `set_focus`.
@@ -137,7 +145,7 @@ O GDD prevê música falsa antes de ataque forte e áudio direcional mentiroso. 
 ## 7. Como regerar ou acrescentar
 ```
 python tools/audio_gen/build.py            # tudo (Python 3 + numpy + scipy + ffmpeg/libvorbis)
-python tools/audio_gen/build.py sfx amb    # partes: sfx, amb, music
+python tools/audio_gen/build.py sfx amb    # partes: sfx, amb, music, parte3
 ```
 Para acrescentar um som:
 1. Gere ou coloque o arquivo em `assets/audio/<tipo>/`.
