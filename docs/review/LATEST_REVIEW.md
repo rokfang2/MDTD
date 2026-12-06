@@ -1,3 +1,29 @@
+# Parte 5 · O Centro / Amanita e os finais (2026-12-06)
+
+Esta branch (`feature/parte5-centro`) parte da `feature/parte4-mercado`.
+
+O que entrou:
+- **Seis salas:** delírio, eco, câmara secreta da Oxalis atrás de uma tábua podre.
+- **Mecânicas:** delírio de escala (só o desenho), eco de input (golpe fantasma no lugar original), Oxalis Roxa (C) e sinestesia na fase III.
+- **Amanita:** três fases e a fala de 20%, que se fecha ao ser interrompida. A percepção (memórias de toda a jornada) libera uma visão e a fala longa.
+- **Finais:** a escolha leva ao final bom ou ao ruim, em cartões com paisagem e créditos.
+- **Áudio:** 25 arquivos com `.import`.
+- **Arte** gerada.
+- **Suíte** `tests/parte5_centro.gd`.
+
+Evidência produzida aqui, sem o motor:
+- **Sintaxe:** gdparse em tudo.
+- **Layout:** `verify_rooms.py` sem falhas.
+- **Clímax dos avisos medido:** 1,37 s (catálogo: 1,36).
+- **Camadas:** cada camada tem a mesma duração da base (centro 41,143 s; amanita 57,600 s).
+
+Limites:
+- **Godot não executado.** As suítes não rodaram aqui.
+- **Antes do merge:** rode `python tools/check_project.py` e jogue a luta toda, incluindo os dois finais.
+- **Finais:** são cartões estáticos, não cutscenes.
+
+---
+
 # Parte 4 · Antigo Mercado / Irmãs Amanita (2026-12-06)
 
 Pedido: implementar as fases 4 e 5, uma por PR, com as boas práticas da main, da última branch do Diogo (parte 3), da do João (`feature/intro-textos-gdd`: salas estilo Hollow Knight, santuário, HUD, sem textos narrando golpes) e da do Gustavo (já integrada na main).

@@ -108,6 +108,24 @@ const CUES = {
 	"phalloides_dor": {"files": ["sfx/phalloides_dor.wav"], "db": -7.0, "pitch": 0.06, "gap": 0.6},
 	"pantherina_dor": {"files": ["sfx/pantherina_dor.wav"], "db": -7.0, "pitch": 0.06, "gap": 0.6},
 	"bencao_coroa": {"files": ["sfx/bencao_coroa.wav"], "bus": "Music", "db": -3.0},
+	# Parte 5 · O Centro / Amanita (sinestesia, chefe final) ---------------------------
+	"passo_micelio": {"files": ["sfx/passo_micelio_01.wav", "sfx/passo_micelio_02.wav", "sfx/passo_micelio_03.wav"], "db": -12.0, "pitch": 0.06, "gap": 0.08},
+	"tell_anel": {"files": ["sfx/tell_anel.wav"], "bus": "Telegraph", "db": -2.0, "climax": TELL_CLIMAX},
+	"tell_esporos": {"files": ["sfx/tell_esporos.wav"], "bus": "Telegraph", "db": -3.0, "climax": TELL_CLIMAX},
+	"tell_pintas": {"files": ["sfx/tell_pintas.wav"], "bus": "Telegraph", "db": -3.0, "climax": TELL_CLIMAX},
+	"tell_raiz": {"files": ["sfx/tell_raiz.wav"], "bus": "Telegraph", "db": -2.0, "climax": TELL_CLIMAX},
+	"anel_onda": {"files": ["sfx/anel_onda.wav"], "db": -3.0, "pitch": 0.03},
+	"esporos_soltos": {"files": ["sfx/esporos_soltos.wav"], "db": -6.0, "pitch": 0.04},
+	"pintas_caem": {"files": ["sfx/pintas_caem.wav"], "db": -5.0, "pitch": 0.04},
+	"raiz_irrompe": {"files": ["sfx/raiz_irrompe.wav"], "db": -3.0, "pitch": 0.03},
+	"amanita_canto": {"files": ["sfx/amanita_canto.wav"], "db": -4.0},
+	"amanita_dor": {"files": ["sfx/amanita_dor.wav"], "db": -7.0, "pitch": 0.05, "gap": 0.6},
+	"amanita_fala": {"files": ["sfx/amanita_fala.wav"], "bus": "Voice", "db": -8.0},
+	"fala_interrompida": {"files": ["sfx/fala_interrompida.wav"], "db": -4.0},
+	# Eco de input: som próprio, fora do Telegraph (não é aviso de ataque do chefe).
+	"eco_repete": {"files": ["sfx/eco_repete.wav"], "db": -9.0, "pitch": 0.05, "gap": 0.08},
+	"oxalis_abre": {"files": ["sfx/oxalis_abre.wav"], "db": -6.0},
+	"bencao_oxalis": {"files": ["sfx/bencao_oxalis.wav"], "bus": "Music", "db": -3.0},
 	# Interface ----------------------------------------------------------------------
 	"ui_mover": {"files": ["sfx/menu_mover.wav"], "bus": "UI", "db": -4.0, "gap": 0.05},
 	"ui_confirmar": {"files": ["sfx/menu_confirmar.wav"], "bus": "UI", "db": -2.0, "gap": 0.05},
@@ -134,6 +152,11 @@ const MUSIC = {
 	# Parte 4
 	"mercado": {"file": "music/musica_mercado.ogg", "layer": "music/mercado_perigo.ogg", "db": -4.0, "layer_db": -3.0},
 	"irmas": {"file": "music/combate_irmas.ogg", "layer": "music/combate_irmas_fase2.ogg", "db": -3.0, "layer_db": -2.0},
+	# Parte 5
+	"centro": {"file": "music/musica_centro.ogg", "layer": "music/centro_perigo.ogg", "db": -4.0, "layer_db": -3.0},
+	"amanita": {"file": "music/combate_amanita.ogg", "layer": "music/combate_amanita_fase.ogg", "db": -3.0, "layer_db": -2.0},
+	"final_bom": {"file": "music/final_bom.ogg", "db": -4.0},
+	"final_ruim": {"file": "music/final_ruim.ogg", "db": -4.0},
 }
 
 const AMBIENCE = {
@@ -145,6 +168,8 @@ const AMBIENCE = {
 	"moinho": {"file": "ambience/amb_moinho.ogg", "db": -2.0},
 	"mercado": {"file": "ambience/amb_mercado.ogg", "db": -2.0},
 	"porao": {"file": "ambience/amb_porao.ogg", "db": -2.0},
+	"centro": {"file": "ambience/amb_centro.ogg", "db": -2.0},
+	"camara": {"file": "ambience/amb_camara.ogg", "db": -2.0},
 }
 
 # Loops posicionais (AudioStreamPlayer2D), em WAV com loop exato (chunk smpl); range em px a partir da câmera.
@@ -189,6 +214,9 @@ const SPACES = {
 	"praca": {"room": 0.5, "wet": 0.12, "damping": 0.55, "predelay": 22.0},
 	"barracas": {"room": 0.4, "wet": 0.09, "damping": 0.65, "predelay": 14.0},
 	"porao": {"room": 0.75, "wet": 0.26, "damping": 0.4, "predelay": 55.0},
+	"raiz": {"room": 0.6, "wet": 0.16, "damping": 0.5, "predelay": 30.0},
+	"aneis": {"room": 0.7, "wet": 0.22, "damping": 0.45, "predelay": 40.0},
+	"coracao": {"room": 0.8, "wet": 0.28, "damping": 0.4, "predelay": 60.0},
 }
 
 # Parte 3: uma entrada por região de scripts/parte3/level_campos.gd. "low_y" troca superfície e eco
@@ -208,6 +236,17 @@ const PART4_REGION_AUDIO = [
 	{"music": "mercado", "ambience": "mercado", "surface": "madeira", "space": "barracas", "low_y": 620.0, "low_surface": "umido", "low_space": "porao"},
 	{"music": "mercado", "ambience": "mercado", "surface": "pedra", "space": "praca"},
 ]
+# Parte 5: uma entrada por sala/região de scripts/parte5/level_centro.gd.
+const PART5_REGION_AUDIO = [
+	{"music": "centro", "ambience": "centro", "surface": "micelio", "space": "raiz"},
+	{"music": "centro", "ambience": "centro", "surface": "micelio", "space": "aneis"},
+	{"music": "centro", "ambience": "centro", "surface": "micelio", "space": "aneis", "low_y": 620.0, "low_surface": "umido", "low_space": "caverna"},
+	{"music": "centro", "ambience": "centro", "surface": "terra", "space": "raiz"},
+	{"music": "centro", "ambience": "camara", "surface": "micelio", "space": "coracao"},
+	{"music": "centro", "ambience": "camara", "surface": "micelio", "space": "coracao"},
+]
+const PART5_TELLS = {"anel": "tell_anel", "esporos": "tell_esporos", "pintas": "tell_pintas", "raiz": "tell_raiz"}
+const PART5_STRIKES = {"anel": "anel_onda", "esporos": "esporos_soltos", "pintas": "pintas_caem", "raiz": "raiz_irrompe"}
 const PART4_TELLS = {"bote": "tell_bote", "isca": "tell_isca", "verrugas": "tell_verrugas", "nuvem": "tell_nuvem", "oferta": "tell_oferta"}
 const PART4_STRIKES = {"bote": "bote_golpe", "isca": "isca_planta", "verrugas": "verrugas_lanca", "nuvem": "nuvem_sopro", "oferta": "oferta_cai"}
 const PART3_TELLS = {"coro": "tell_coro", "chuva": "tell_chuva", "ceifa": "tell_ceifa", "salto": "tell_coro", "grande_coro": "tell_grande_coro"}
@@ -224,6 +263,9 @@ const MEMORY_LOOP = {
 	# Parte 4: moedas e balança tilintam; pano de toldo e sacos farfalham; o jarro sussurra.
 	"c4_placa": "memoria_madeira", "c4_cesto": "memoria_pano", "c4_semente": "memoria_pano",
 	"c4_balanca": "memoria_moeda", "c4_jarro": "memoria_sussurro", "c4_moeda": "memoria_moeda",
+	# Parte 5: a seiva da Rede, a madeira dos anéis e a voz que se repete.
+	"c5_semente": "memoria_seiva", "c5_anel": "memoria_madeira", "c5_eco": "memoria_sussurro",
+	"c5_pacto": "memoria_pano", "c5_mapa": "memoria_pano", "c5_trono": "memoria_seiva",
 }
 
 const ENEMY_SOUNDS = {
