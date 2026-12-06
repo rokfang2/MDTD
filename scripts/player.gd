@@ -263,7 +263,12 @@ func try_dash() -> bool:
 	if praying or not enabled or numb > 0 or dash_cooldown > 0 or hurt_lock > 0 or dash_time > 0 or (is_on_floor() and Input.is_action_pressed("down")):
 		return false
 	if dash_hunger and not dash_fed:
-		dash_refused.emit()
+		# Uma recusa por toque (o buffer de 0,12 s não repete o aviso a cada quadro).
+		if dash_buffer > 0:
+			dash_buffer = 0
+			dash_refused.emit()
+		elif not Input.is_action_pressed("dash"):
+			dash_refused.emit()
 		return false
 	if dash_hunger:
 		dash_fed = false

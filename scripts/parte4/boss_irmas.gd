@@ -149,6 +149,8 @@ func _tick_sisters(dt: float) -> void:
 			# Em guarda: anda devagar para não ficar colada à irmã.
 			var other = sisters[1 - i]
 			var away = signf(s.pos.x - other.pos.x) if other.hp > 0 else 0.0
+			if away == 0.0:
+				away = 1.0 if s.pos.x < 640 else -1.0
 			if other.hp > 0 and absf(s.pos.x - other.pos.x) < 220:
 				s.pos.x = clampf(s.pos.x + away * 60 * dt, 120, 1160)
 			continue

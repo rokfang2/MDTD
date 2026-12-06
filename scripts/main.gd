@@ -36,6 +36,8 @@ var flower = false
 var chapter = 1
 var lavanda = false
 var coroa = false
+# Frutos da trilha já comidos nesta vida (partes com frutos); limpa ao morrer e ao trocar de capítulo.
+var eaten_fruits: Array = []
 var title_font: SystemFont
 var sfx: AudioStreamPlayer
 var ambience: AudioStreamPlayer
@@ -256,6 +258,7 @@ func new_game() -> void:
 	room_id = _start_room(chapter)
 	checkpoint_room = room_id
 	checkpoint_lit = false
+	eaten_fruits.clear()
 	memories.clear()
 	flower = false
 	lavanda = false
@@ -276,6 +279,7 @@ func start_travel(id: int) -> void:
 	room_id = _start_room(id)
 	checkpoint_room = room_id
 	checkpoint_lit = false
+	eaten_fruits.clear()
 	_write_save()
 	if world != null and is_instance_valid(world):
 		remove_child(world)
@@ -311,10 +315,12 @@ func start_chapter(id: int) -> void:
 	room_id = _start_room(id)
 	checkpoint_room = room_id
 	checkpoint_lit = false
+	eaten_fruits.clear()
 	_write_save()
 	start_world("trail")
 	audio.play("lotus_renascimento")
-	show_notice(Chapters.data(id).intro_notice, 5)
+	if String(Chapters.data(id).intro_notice) != "":
+		show_notice(Chapters.data(id).intro_notice, 5)
 
 func continue_game() -> void:
 	var saved = save_data.get("checkpoint", [130, 490])
@@ -433,6 +439,8 @@ func _create_world(mode: String, spawn: Vector2 = Vector2.ZERO, has_spawn: bool 
 	world.flower = flower
 	world.lavanda = lavanda
 	world.coroa = coroa
+	if "eaten_fruits" in world:
+		world.eaten_fruits = eaten_fruits
 	if mode == "trail" and world.use_rooms:
 		world.room_id = room_id
 		world.checkpoint_room = checkpoint_room
@@ -630,6 +638,7 @@ func _death() -> void:
 	_button(ui, "Menu", Vector2(697, 445), show_menu, false, 205)
 
 func _respawn() -> void:
+	eaten_fruits.clear()
 	room_id = checkpoint_room
 	start_world("trail")
 	audio.play("lotus_renascimento")

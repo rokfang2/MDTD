@@ -27,6 +27,9 @@ var fruits: Array = []      # {pos, real, source, life, sniffed, taken}
 var warts: Array = []       # {pos, vel, hit}
 var clouds: Array = []      # {x, delay, life}
 var fruit_log: Array = []   # registro (testes): {real, healed, hurt}
+# Frutos da trilha já comidos ("sala:índice"). O Main passa a mesma lista a cada sala, então
+# atravessar a borda de novo não renova a cura; ela volta ao morrer ou ao começar o capítulo.
+var eaten_fruits: Array = []
 
 func _init() -> void:
 	super._init()
@@ -57,8 +60,12 @@ func _ready() -> void:
 	backdrop.z_index = -6
 	add_child(backdrop)
 	if mode == "trail":
-		for data in room.get("fruits", []):
-			_add_fruit(data["pos"], bool(data["real"]), "trilha")
+		var list: Array = room.get("fruits", [])
+		for i in range(list.size()):
+			var id = "%s:%d" % [room_id, i]
+			if id not in eaten_fruits:
+				_add_fruit(list[i]["pos"], bool(list[i]["real"]), "trilha")
+				fruits.back()["id"] = id
 	elif mode == "arena":
 		player.dash_hunger = true
 		player.dash_fed = true
@@ -84,6 +91,8 @@ func _tick_fruits(dt: float) -> void:
 				audio.play("fungada_doce" if fruit.real else "fungada_azeda", fruit.pos + Vector2(0, -20))
 		if distance < PICK_RADIUS and player.enabled:
 			fruit.taken = true
+			if fruit.has("id"):
+				eaten_fruits.append(fruit["id"])
 			if fruit.real:
 				var healed = player.hp < 5
 				player.hp = mini(5, player.hp + 1)

@@ -33,7 +33,7 @@ const ROOMS = [
 		],
 		"enemies":[[820,450,"scout"]],
 		"memories":[{"id":"c4_placa","object":"placa","pos":Vector2(480,354),"text":"TABELA DE TROCAS\nUm cesto de sementes por três frutos. Dois cogumelos brancos por uma semente rara. Alguém riscou a última linha."}],
-		"fruits":[{"pos":Vector2(160,506),"real":true}],
+		"fruits":[{"pos":Vector2(300,506),"real":true}],
 		"lotus":null,"portal":false,
 		"exits":[{"trigger":"right","to":"barracas","spawn":Vector2(80,506),"facing":1.0}],
 		"map_rect":Rect2(0,110,120,80)

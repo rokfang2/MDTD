@@ -47,7 +47,7 @@ Como jogar direto: depois da parte 3, a vitória leva à travessia até o mercad
 As alturas seguem as mesmas regras da fase 1 e da parte 3. Tudo é conferido por `python tools/verify_rooms.py scripts/parte4/level_mercado.gd` (91 checagens).
 
 ### O que a trilha ensina (GDD §9)
-- **Frutos:** os verdadeiros curam 1 e as iscas ferem 1. À primeira vista parecem iguais; a isca tem duas pintinhas quase invisíveis. A pista honesta é o **cheiro**: fumaça **dourada subindo reta** no fruto verdadeiro, fumaça **lilás serpenteando** na isca. Ao chegar perto (170 px), a fungada soa **doce** ou **azeda**.
+- **Frutos:** os verdadeiros curam 1 e as iscas ferem 1. Um fruto comido não volta ao reentrar na sala; volta quando o druida morre ou o capítulo recomeça. À primeira vista parecem iguais; a isca tem duas pintinhas quase invisíveis. A pista honesta é o **cheiro**: fumaça **dourada subindo reta** no fruto verdadeiro, fumaça **lilás serpenteando** na isca. Ao chegar perto (170 px), a fungada soa **doce** ou **azeda**.
 - **Fome:** o porão é a única sala faminta da trilha. Ali o jogador descobre que, quando o dash está faminto, só um acerto o devolve. O HUD mostra "DASH pronto / faminto · acerte um alvo".
 
 ## Chefe: Phalloides & Pantherina (110 + 110 de vida)

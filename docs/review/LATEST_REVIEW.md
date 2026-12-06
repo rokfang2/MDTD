@@ -18,6 +18,14 @@ Evidência produzida aqui, sem o motor:
 - **Clímax dos avisos medido:** todos entre 1,33 e 1,37 s (catálogo: 1,36).
 - **Camadas:** cada camada tem a mesma duração da base (mercado 42,667 s; irmas 53,333 s).
 
+A revisão independente (estática) não achou bloqueio no jogo. Correções aplicadas:
+- **Teste travaria:** o fruto do portão ficava a 30 px do início e era comido sem ser visto. Agora fica em x 300.
+- **Cura infinita:** os frutos voltavam a cada entrada na sala. Agora ficam comidos até morrer ou trocar de capítulo.
+- **Aviso repetido:** a recusa do dash faminto tocava a cada quadro. Agora toca uma vez por toque.
+- **Irmãs sobrepostas:** se ficassem no mesmo x, não se separavam mais. Corrigido.
+- **Aviso vazio:** o aviso de chegada vazio aparecia por 5 s. Agora não aparece.
+- **Teste instável:** o teste da fome podia oscilar com um inimigo atacando no meio. Corrigido.
+
 Limites:
 - **Godot não executado.** As suítes não rodaram aqui.
 - **Antes do merge:** rode `python tools/check_project.py` e jogue a fase.

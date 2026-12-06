@@ -158,6 +158,13 @@ func _check_hunger_and_thorns() -> void:
 	keep_alive(world)
 	check(world.room["id"] == "porao" and world.player.dash_hunger and world.player.dash_fed, "no porão o dash fica faminto (começa pronto)")
 	await until(func(): return world.player.is_on_floor(), 120)
+	# Só um inimigo, longe, para o golpe que sacia a fome (nenhum ataque no meio do teste).
+	var keep = world.enemies[0]
+	world.enemies.clear()
+	world.enemies.append(keep)
+	keep.x = 200.0
+	keep.home = 200.0
+	world.player.velocity = Vector2.ZERO
 	check(world.player.try_dash(), "primeiro dash sai")
 	await frames(45)
 	check(not world.player.dash_fed and not world.player.try_dash(), "sem acertar ninguém, o dash não recarrega")
