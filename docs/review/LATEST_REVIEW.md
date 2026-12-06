@@ -1,3 +1,30 @@
+# Parte 4 · Antigo Mercado / Irmãs Amanita (2026-12-06)
+
+Pedido: implementar as fases 4 e 5, uma por PR, com as boas práticas da main, da última branch do Diogo (parte 3), da do João (`feature/intro-textos-gdd`: salas estilo Hollow Knight, santuário, HUD, sem textos narrando golpes) e da do Gustavo (já integrada na main).
+
+Esta branch (`feature/parte4-mercado`) parte da branch do João, com a parte 3 atual (chão do moinho) integrada.
+
+O que entrou:
+- **Base das fases em salas** (`scripts/fases/`).
+- **Parte 4 completa:** seis salas, frutos com cheiro honesto, sala faminta, pratos da balança, tábuas, chefe duplo e a Coroa-de-Cristo.
+- **Áudio:** 34 arquivos gerados, com `.import`.
+- **Pixel art** gerada.
+- **Verificação de layout:** `tools/verify_rooms.py`.
+- **Suíte** `tests/parte4_mercado.gd`.
+
+Evidência produzida aqui, sem o motor:
+- **Sintaxe:** gdparse em tudo.
+- **Layout:** `verify_rooms.py` passou nas 91 checagens.
+- **Clímax dos avisos medido:** todos entre 1,33 e 1,37 s (catálogo: 1,36).
+- **Camadas:** cada camada tem a mesma duração da base (mercado 42,667 s; irmas 53,333 s).
+
+Limites:
+- **Godot não executado.** As suítes não rodaram aqui.
+- **Antes do merge:** rode `python tools/check_project.py` e jogue a fase.
+- **Arte e balanceamento:** ainda não passaram por playtest.
+
+---
+
 # Parte 3 · rodada 2 (2026-12-04): áudio ausente, plataformas e travessia
 
 Pedido do usuário depois de testar:

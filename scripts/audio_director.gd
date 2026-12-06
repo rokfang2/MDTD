@@ -377,9 +377,13 @@ func zone_for(pos: Vector2) -> Dictionary:
 			return zone_at_index(room_region, pos)
 		return zone_at(pos)
 	var index = 0
-	for i in range(level_data.REGIONS.size()):
-		if pos.x >= float(level_data.REGIONS[i]["start"]):
-			index = i
+	if room_region >= 0:
+		# Fases em salas (parte 4+): a região vem da sala, não do x local.
+		index = room_region
+	else:
+		for i in range(level_data.REGIONS.size()):
+			if pos.x >= float(level_data.REGIONS[i]["start"]):
+				index = i
 	var base: Dictionary = region_audio[mini(index, region_audio.size() - 1)]
 	var zone = {"music": base["music"], "ambience": base["ambience"], "surface": base["surface"], "space": base["space"], "region": index}
 	# Pisos baixos de uma fase (ex.: poço do moinho) podem trocar superfície e eco.
