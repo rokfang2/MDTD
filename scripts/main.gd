@@ -83,6 +83,17 @@ func _ready() -> void:
 		chapter = 3
 		checkpoint = Chapters.data(3).start
 		start_world("trail")
+	elif "--parte4" in args or "--parte4-arena" in args or "--parte5" in args or "--parte5-arena" in args:
+		# Atalho de teste: entra direto na parte 4 ou 5 com as flores das fases anteriores.
+		chapter = 5 if ("--parte5" in args or "--parte5-arena" in args) else 4
+		flower = true
+		lavanda = true
+		coroa = chapter == 5
+		checkpoint = Chapters.data(chapter).start
+		room_id = _start_room(chapter)
+		checkpoint_room = room_id
+		checkpoint_lit = false
+		start_world("arena" if ("--parte4-arena" in args or "--parte5-arena" in args) else "trail")
 	elif "--arena" in args:
 		start_world("arena")
 	elif "--trail" in args:

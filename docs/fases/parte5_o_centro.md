@@ -2,6 +2,8 @@
 
 É o último confronto do GDD v2 (§7.5), o chefe da **sinestesia**: todos os sentidos combinados. A Amanita é "a raiz de tudo, a fonte mais antiga da Rede — não a vilã, mas a testemunha viva de tudo o que realmente aconteceu". Também entram aqui a **Oxalis Roxa** (§6, a 5ª flor, secreta), o **julgamento acumulado** (§5) e os **dois finais** (§8).
 
+Para jogar direto: `godot --path . -- --parte5` (trilha) ou `-- --parte5-arena` (chefe). A parte 4 usa `-- --parte4` / `-- --parte4-arena`. Os atalhos já entregam as flores das fases anteriores.
+
 ## Arquivos
 
 | Arquivo | O que é |
