@@ -111,7 +111,7 @@ const CUES = {
 	# Parte 5 · O Centro / Amanita (sinestesia, chefe final) ---------------------------
 	"passo_micelio": {"files": ["sfx/passo_micelio_01.wav", "sfx/passo_micelio_02.wav", "sfx/passo_micelio_03.wav"], "db": -12.0, "pitch": 0.06, "gap": 0.08},
 	"tell_anel": {"files": ["sfx/tell_anel.wav"], "bus": "Telegraph", "db": -2.0, "climax": TELL_CLIMAX},
-	"tell_esporos": {"files": ["sfx/tell_esporos.wav"], "bus": "Telegraph", "db": -3.0, "climax": TELL_CLIMAX},
+	"tell_esporos_sonho": {"files": ["sfx/tell_esporos_sonho.wav"], "bus": "Telegraph", "db": -3.0, "climax": TELL_CLIMAX},
 	"tell_pintas": {"files": ["sfx/tell_pintas.wav"], "bus": "Telegraph", "db": -3.0, "climax": TELL_CLIMAX},
 	"tell_raiz": {"files": ["sfx/tell_raiz.wav"], "bus": "Telegraph", "db": -2.0, "climax": TELL_CLIMAX},
 	"anel_onda": {"files": ["sfx/anel_onda.wav"], "db": -3.0, "pitch": 0.03},
@@ -245,7 +245,7 @@ const PART5_REGION_AUDIO = [
 	{"music": "centro", "ambience": "camara", "surface": "micelio", "space": "coracao"},
 	{"music": "centro", "ambience": "camara", "surface": "micelio", "space": "coracao"},
 ]
-const PART5_TELLS = {"anel": "tell_anel", "esporos": "tell_esporos", "pintas": "tell_pintas", "raiz": "tell_raiz"}
+const PART5_TELLS = {"anel": "tell_anel", "esporos": "tell_esporos_sonho", "pintas": "tell_pintas", "raiz": "tell_raiz"}
 const PART5_STRIKES = {"anel": "anel_onda", "esporos": "esporos_soltos", "pintas": "pintas_caem", "raiz": "raiz_irrompe"}
 const PART4_TELLS = {"bote": "tell_bote", "isca": "tell_isca", "verrugas": "tell_verrugas", "nuvem": "tell_nuvem", "oferta": "tell_oferta"}
 const PART4_STRIKES = {"bote": "bote_golpe", "isca": "isca_planta", "verrugas": "verrugas_lanca", "nuvem": "nuvem_sopro", "oferta": "oferta_cai"}

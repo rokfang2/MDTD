@@ -123,7 +123,7 @@ def amb_camara(n):
 def build(sfx, amb_dir, loop_dir, tmp):
     for i in range(3):
         save(sfx, "passo_micelio_%02d" % (i + 1), micelio_step(i), 0.7)
-    for name, fn in (("tell_anel", tell_anel), ("tell_esporos", tell_esporos), ("tell_pintas", tell_pintas), ("tell_raiz", tell_raiz)):
+    for name, fn in (("tell_anel", tell_anel), ("tell_esporos_sonho", tell_esporos), ("tell_pintas", tell_pintas), ("tell_raiz", tell_raiz)):
         save(sfx, name, fn(), 0.85, trim=False)
     for name, fn, pk in (("anel_onda", anel_onda, 0.9), ("esporos_soltos", esporos_soltos, 0.7), ("pintas_caem", pintas_caem, 0.8),
                          ("raiz_irrompe", raiz_irrompe, 0.9), ("amanita_canto", amanita_canto, 0.85), ("amanita_dor", amanita_dor, 0.7),
