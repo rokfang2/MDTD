@@ -86,9 +86,37 @@ const LIST = {
 		],
 		"travel_music": "mercado",
 	},
+	5: {
+		"world": "res://scripts/parte5/world_centro.gd",
+		"level": "res://scripts/parte5/level_centro.gd",
+		"title": "Parte 5 · O Centro",
+		"start": Vector2(130, 506),
+		"start_room": "borda",
+		"trail_region": "BORDA DA RAIZ",
+		"trail_subtitle": "O CENTRO",
+		"arena_region": "CORAÇÃO DA REDE",
+		"arena_subtitle": "SINESTESIA / CONFRONTO FINAL",
+		"boss_name": "Amanita, Mãe de Todos os Sonhos",
+		"boss_hp": 300,
+		"intro_notice": "",
+		"arena_notice": "AMANITA",
+		# Fase final: não há flor depois do chefe; a luta termina num dos dois finais (GDD §8).
+		"reward": "final",
+		"victory_title": "",
+		"victory_text": "",
+		"victory_footer": "",
+		"victory_sound": "bencao_oxalis",
+		"retry_label": "",
+		"leaving_line": "",
+		"arrival_lines": [
+			"Debaixo do mercado, as raízes descem mais fundo do que qualquer planta já foi. Os fios dourados da Rede brilham no escuro.",
+			"Aqui embaixo, o corpo parece grande demais, e os passos se repetem. Confie no peso, não nos olhos.",
+		],
+		"travel_music": "centro",
+	},
 }
 
-const ORDER = [1, 3, 4]
+const ORDER = [1, 3, 4, 5]
 
 static func has(id: int) -> bool:
 	return LIST.has(id)

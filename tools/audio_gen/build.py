@@ -3,7 +3,7 @@
 
 Requisitos: Python 3 + numpy + scipy + ffmpeg (libvorbis). Não é necessário para jogar.
     python tools/audio_gen/build.py            # tudo
-    python tools/audio_gen/build.py sfx amb    # partes: sfx, amb, music, parte3, parte4
+    python tools/audio_gen/build.py sfx amb    # partes: sfx, amb, music, parte3, parte4, parte5
 """
 import os
 import shutil
@@ -43,6 +43,10 @@ MUSIC = [
     # Parte 4 · Antigo Mercado / Irmãs Amanita.
     ("compose_parte4.py", ["mercado"], "musica_mercado"), ("compose_parte4.py", ["mercado_perigo"], "mercado_perigo"),
     ("compose_parte4.py", ["irmas"], "combate_irmas"), ("compose_parte4.py", ["irmas_fase2"], "combate_irmas_fase2"),
+    # Parte 5 · O Centro / Amanita (e os dois finais).
+    ("compose_parte5.py", ["centro"], "musica_centro"), ("compose_parte5.py", ["centro_perigo"], "centro_perigo"),
+    ("compose_parte5.py", ["amanita"], "combate_amanita"), ("compose_parte5.py", ["amanita_fase"], "combate_amanita_fase"),
+    ("compose_parte5.py", ["final_bom"], "final_bom"), ("compose_parte5.py", ["final_ruim"], "final_ruim"),
 ]
 
 
@@ -70,6 +74,8 @@ def main(parts):
         run("parte3_sfx.py", [os.path.join(DEST, "sfx"), os.path.join(DEST, "ambience"), os.path.join(DEST, "loops"), os.path.join(tmp, "p3")])
     if "parte4" in parts:
         run("parte4_sfx.py", [os.path.join(DEST, "sfx"), os.path.join(DEST, "ambience"), os.path.join(DEST, "loops"), os.path.join(tmp, "p4")])
+    if "parte5" in parts:
+        run("parte5_sfx.py", [os.path.join(DEST, "sfx"), os.path.join(DEST, "ambience"), os.path.join(DEST, "loops"), os.path.join(tmp, "p5")])
     if "music" in parts:
         for script, args, name in MUSIC:
             wav = os.path.join(tmp, name + ".wav")
@@ -80,4 +86,4 @@ def main(parts):
 
 
 if __name__ == "__main__":
-    main(set(sys.argv[1:]) or {"sfx", "amb", "music", "parte3", "parte4"})
+    main(set(sys.argv[1:]) or {"sfx", "amb", "music", "parte3", "parte4", "parte5"})

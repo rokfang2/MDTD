@@ -173,3 +173,13 @@ Os limites conhecidos desta entrega:
 - **Chefe:** `irmas_rugido`, `phalloides_dor`, `pantherina_dor`.
 - **Memórias:** loops `memoria_moeda` e `memoria_pano`.
 - **Geração:** `python tools/audio_gen/build.py parte4` (sfx/ambientes/loops) e `music`.
+
+## 7. Parte 5 · O Centro / Amanita
+- **Música:** `centro` (camada `centro_perigo`) e combate `amanita` (camada das fases II/III; coro com caixa de música levemente desafinada).
+- **Finais:** `final_bom` (maior, harpa e coro) e `final_ruim` (menor, sino seco).
+- **Ambientes:** `centro` (zumbido grave, cristais) e `camara` (batimento lento: a Rede respira). Passo `passo_micelio`; ecos `raiz`, `aneis` e `coracao`. Na fase III o espaço vira `caverna`, o "leve eco sonoro" da sinestesia.
+- **Avisos (Telegraph, clímax 1,36 s):** `tell_anel`, `tell_esporos`, `tell_pintas` e `tell_raiz`.
+- **Golpes:** `anel_onda`, `esporos_soltos`, `pintas_caem` e `raiz_irrompe`.
+- **Fala e Oxalis:** `amanita_canto` (entrada), `amanita_dor`, `amanita_fala` (bus Voice, uma por linha) e `fala_interrompida`. A Oxalis tem `oxalis_abre` e `bencao_oxalis`.
+- **Eco de input:** `eco_repete`, fora do Telegraph, porque não é aviso de ataque.
+- **Geração:** `python tools/audio_gen/build.py parte5` e `music`.

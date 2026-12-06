@@ -319,6 +319,15 @@ func take_damage(amount: int, source: Vector2) -> void:
 		enabled = false
 		died.emit()
 
+## Eco de input (Amanita, parte 5): um pulo feito 3 s atrás se repete sozinho.
+func force_jump() -> bool:
+	if praying or not enabled or hurt_lock > 0 or dash_time > 0 or not (is_on_floor() or coyote > 0):
+		return false
+	velocity.y = JUMP
+	coyote = 0
+	jumped.emit()
+	return true
+
 ## Fome saciada: um acerto devolve o dash.
 func feed_dash() -> void:
 	dash_fed = true
