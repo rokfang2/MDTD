@@ -11,7 +11,7 @@ extends "res://scripts/fases/world_salas.gd"
 
 const LevelMercado = preload("res://scripts/parte4/level_mercado.gd")
 const Irmas = preload("res://scripts/parte4/boss_irmas.gd")
-const Art = preload("res://scripts/parte4/mercado_art.gd")
+const MercadoArt = preload("res://scripts/parte4/mercado_art.gd")
 const MercadoProps = preload("res://scripts/parte4/mercado_props.gd")
 const Backdrop = preload("res://scripts/parte4/mercado_backdrop.gd")
 
@@ -227,9 +227,9 @@ func _boss_collapse_step(frame: int) -> void:
 # ------------------------------------------------------------------ desenho
 func _draw_memory(memory: Dictionary) -> void:
 	var sprite_name = "mem_" + String(memory.get("object", "placa"))
-	draw_texture_rect(Art.texture(sprite_name), Art.floor_rect(sprite_name, memory.pos), false)
+	draw_texture_rect(MercadoArt.texture(sprite_name), MercadoArt.floor_rect(sprite_name, memory.pos), false)
 	if player != null and player.position.distance_to(memory.pos) < 160:
-		var top = Art.floor_rect(sprite_name, memory.pos).position.y - 16
+		var top = MercadoArt.floor_rect(sprite_name, memory.pos).position.y - 16
 		for i in range(3):
 			var lift = 4 if int(clock * 3) % 3 == i else 0
 			draw_rect(Rect2(Vector2(memory.pos.x - 14 + i * 12, top - lift).snapped(Vector2(4, 4)), Vector2(4, 4)), Color("f4e8ca"))
@@ -238,7 +238,7 @@ func _draw_level_extras() -> void:
 	for fruit in fruits:
 		var sprite_name = "fruto_real" if fruit.real else "fruto_isca"
 		var bob = roundf(sin(clock * 3 + fruit.pos.x) * 1) * 4
-		draw_texture_rect(Art.texture(sprite_name), Art.floor_rect(sprite_name, fruit.pos + Vector2(0, bob - 4)), false)
+		draw_texture_rect(MercadoArt.texture(sprite_name), MercadoArt.floor_rect(sprite_name, fruit.pos + Vector2(0, bob - 4)), false)
 		# Cheiro: dourado sobe reto (verdadeiro); lilás serpenteia (isca). É a pista honesta.
 		for k in range(4):
 			var rise = fposmod(clock * 22 + k * 13, 52)
