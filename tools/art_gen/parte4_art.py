@@ -36,8 +36,8 @@ def sister(kind, pose):
         d.ellipse([cx - 8, 49, cx + 8, 59], fill=C("w"))
         d.line([cx - 8, 52, cx + 8, 52], fill=C("s"))
     # Pé (corpo) curvo com o anel (saia).
-    for y in range(22 - lift, 54):
-        t = (y - (22 - lift)) / max(1, 54 - (22 - lift))
+    for y in range(16 - lift, 54):
+        t = (y - (16 - lift)) / max(1, 54 - (16 - lift))
         off = lean * (1 - t) ** 1.5
         r = 4 + 2 * t
         d.line([cx - r + off, y, cx + r + off, y], fill=C("w"))
