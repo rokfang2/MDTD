@@ -455,7 +455,7 @@ func _create_world(mode: String, spawn: Vector2 = Vector2.ZERO, has_spawn: bool 
 	if world.has_signal("ending_chosen"):
 		world.ending_chosen.connect(_ending)
 		world.choice_offered.connect(_show_choice)
-		world.oxalis_found.connect(func(): oxalis = true)
+		world.oxalis_found.connect(func(): oxalis = true; _build_hud(world.mode))
 	if mode == "trail" and world.use_rooms:
 		world.room_id = room_id
 		world.checkpoint_room = checkpoint_room

@@ -13,7 +13,7 @@ extends "res://scripts/fases/world_salas.gd"
 
 const LevelCentro = preload("res://scripts/parte5/level_centro.gd")
 const Amanita = preload("res://scripts/parte5/boss_amanita.gd")
-const Art = preload("res://scripts/parte5/centro_art.gd")
+const CentroArt = preload("res://scripts/parte5/centro_art.gd")
 const CentroProps = preload("res://scripts/parte5/centro_props.gd")
 const Backdrop = preload("res://scripts/parte5/centro_backdrop.gd")
 
@@ -77,6 +77,10 @@ func _ready() -> void:
 		boss.choice_offered.connect(func(): choice_offered.emit())
 		boss.speech_interrupted.connect(_on_speech_interrupted)
 		boss.spared_out.connect(func(): ending_chosen.emit("bom"))
+		# A fala começa com a arena limpa: ninguém precisa se defender (e perder a chance de poupá-la).
+		boss.speech_started.connect(_clear_attacks)
+		# A rotação leve da fase III precisa aparecer (a câmera ignora rotação por padrão).
+		camera.ignore_rotation = false
 
 func delirium_active() -> bool:
 	if mode == "arena":
@@ -169,6 +173,13 @@ func _on_attack_started() -> void:
 	if mode == "arena" and boss != null and boss.state == "speech":
 		boss.interrupt_speech()
 
+func _clear_attacks() -> void:
+	waves.clear()
+	spores.clear()
+	grains.clear()
+	hazards.clear()
+	echoes.clear()
+
 func _on_speech_interrupted() -> void:
 	interrupted = true
 	sound.emit("fala_interrompida")
@@ -176,6 +187,7 @@ func _on_speech_interrupted() -> void:
 
 func choose(spare: bool) -> void:
 	if boss != null:
+		_clear_attacks()
 		boss.choose(spare)
 
 func _tick_sinestesia(dt: float) -> void:
@@ -186,6 +198,9 @@ func _tick_sinestesia(dt: float) -> void:
 
 func _tick_arena(dt: float) -> void:
 	super._tick_arena(dt)
+	# A camada de perigo segue nas fases II e III (o mundo base só a liga na II).
+	if audio != null:
+		audio.set_danger(1.0 if boss.phase >= 2 and boss.state not in ["dying", "defeated", "spared", "gone"] else 0.0)
 	for wave in waves:
 		if wave.delay > 0:
 			wave.delay -= dt
@@ -294,8 +309,8 @@ func _boss_defeated() -> void:
 # ------------------------------------------------------------------ desenho
 func _draw_memory(memory: Dictionary) -> void:
 	var sprite_name = "mem_" + String(memory.get("object", "semente"))
-	var rect = Art.floor_rect(sprite_name, memory.pos)
-	draw_texture_rect(Art.texture(sprite_name), rect, false)
+	var rect = CentroArt.floor_rect(sprite_name, memory.pos)
+	draw_texture_rect(CentroArt.texture(sprite_name), rect, false)
 	if player != null and player.position.distance_to(memory.pos) < 160:
 		for i in range(3):
 			var lift = 4 if int(clock * 3) % 3 == i else 0
@@ -305,7 +320,7 @@ func _draw_level_extras() -> void:
 	if mode == "trail" and room.has("oxalis") and not oxalis:
 		var altar: Vector2 = room["oxalis"]
 		draw_rect(Rect2(altar + Vector2(-28, -8), Vector2(56, 8)), Color("4a2a5a"))
-		draw_texture_rect(Art.texture("oxalis"), Art.floor_rect("oxalis", altar + Vector2(0, -8)), false)
+		draw_texture_rect(CentroArt.texture("oxalis"), CentroArt.floor_rect("oxalis", altar + Vector2(0, -8)), false)
 	# Sombra verdadeira: o tamanho real do druida, quando o corpo na tela mente.
 	if delirium_active() and player != null:
 		draw_rect(Rect2((player.position + Vector2(-16, -4)).snapped(Vector2(4, 4)), Vector2(32, 4)), Color(0, 0, 0, 0.55))

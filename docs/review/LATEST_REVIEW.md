@@ -17,6 +17,15 @@ Evidência produzida aqui, sem o motor:
 - **Clímax dos avisos medido:** 1,37 s (catálogo: 1,36).
 - **Camadas:** cada camada tem a mesma duração da base (centro 41,143 s; amanita 57,600 s).
 
+A revisão independente (estática) apontou um bloqueio, já corrigido nas partes 4 e 5:
+- **Constante repetida:** `const Art` repetia uma constante do `world.gd`, o que impede a compilação no Godot 4. Renomeada para `MercadoArt` e `CentroArt`.
+
+Outras correções:
+- **Fala:** a arena é limpa quando a fala começa e quando a escolha é feita, para que se defender de um esporo não feche a chance de poupar a Amanita.
+- **Rotação:** a rotação da fase III agora aparece (`ignore_rotation` desligado).
+- **Perigo:** a camada de perigo continua tocando na fase III.
+- **HUD:** passa a mostrar a Oxalis assim que ela é colhida.
+
 Limites:
 - **Godot não executado.** As suítes não rodaram aqui.
 - **Antes do merge:** rode `python tools/check_project.py` e jogue a luta toda, incluindo os dois finais.

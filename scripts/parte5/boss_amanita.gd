@@ -23,6 +23,7 @@ signal speech_line(text: String)
 signal choice_offered
 signal speech_interrupted
 signal spared_out
+signal speech_started
 
 const KINDS = ["anel", "esporos", "pintas", "raiz"]
 const TELLS = [[1.0, 1.0, 1.0, 0.9], [0.9, 0.9, 0.9, 0.8], [0.8, 0.8, 0.8, 0.7]]
@@ -197,6 +198,7 @@ func receive_hit(amount: int) -> void:
 		speech = (SPEECH_HIGH if high_perception else SPEECH_LOW).duplicate()
 		speech_index = 0
 		timer = 0.6
+		speech_started.emit()
 		return
 	var next_phase = 1 if hp > 200 else (2 if hp > 100 else 3)
 	if next_phase != phase:
