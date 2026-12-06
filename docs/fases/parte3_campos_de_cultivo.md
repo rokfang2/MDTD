@@ -33,7 +33,7 @@ O chão e as plataformas têm **arte própria por região**, em `scripts/parte3/
 |---|---|---|---|---|
 | Celeiro em Ruínas | 0–2172 | assoalho de tábuas e palha | poço de debulha com o 1º foco de luz, cruzado por tábuas podres | campos / campo / palha / celeiro |
 | Campo de Centeio | 2172–4344 | restolho e terra arada | vala de irrigação (água) com a espiga | campos / campo / palha / campo |
-| Moinho Silencioso | 4344–6516 | pedras | poço do moinho com o saco, cruzado por tábuas podres | campos / moinho / terra / moinho; no poço: palha / celeiro |
+| Moinho Silencioso | 4344–6516 | calçamento irregular de pedra sobre terra | poço do moinho com o saco, cruzado por tábuas podres | campos / moinho / terra / moinho; no poço: palha / celeiro |
 | Eira do Coro | 6516–8688 | barro batido e lajes | eira de pedra elevada com o 4º foco de luz | campos / campo / palha / eira |
 
 O fundo também muda por região: celeiros, palheiros e cercas, casas, e as estacas de debulha com fitas e a árvore seca.
