@@ -123,6 +123,7 @@ func _physics_process(dt: float) -> void:
 		sprite.texture = PixelArt.prayer(int(motion_elapsed/0.35) % PixelArt.motion_count("pray"))
 		sprite.position.y = PixelArt.offset_y(sprite.texture)
 		sprite.flip_h = facing < 0
+		_apply_hd_sprite()
 		queue_redraw()
 		return
 	crouching = Input.is_action_pressed("down") and is_on_floor()
@@ -245,6 +246,7 @@ func _physics_process(dt: float) -> void:
 		sprite.texture = PixelArt.motion("idle",int(motion_elapsed/0.22) % PixelArt.motion_count("idle"))
 		run_distance = 0.0
 	sprite.position.y = PixelArt.offset_y(sprite.texture)
+	_apply_hd_sprite()
 	sprite.rotation = 0
 	sprite.modulate = Color(0.6, 0.9, 1) if numb > 0 else Color.WHITE
 	if invulnerable > 0 and dash_time <= 0:
@@ -271,6 +273,13 @@ func try_attack() -> bool:
 	attack_time = ATTACK_DURATION
 	attack_cooldown = 0.29
 	attack_facing = facing
+	# Druida novo: o golpe muda conforme o druida está no ar, correndo ou parado.
+	if not is_on_floor():
+		hd_attack = "ataque_pulo"
+	elif absf(velocity.x) > 60:
+		hd_attack = "ataque_correndo"
+	else:
+		hd_attack = "ataque_parado"
 	attack_pending = true
 	attack_windup = ATTACK_WINDUP_DURATION
 	attack_started.emit()
@@ -323,6 +332,162 @@ func restore(at: Vector2) -> void:
 	invulnerable = 1.0
 	enabled = true
 
+# ---------------------------------------------------------------- druida novo (HD)
+# Quadros tirados dos vídeos do novo druida (assets/druida_hd). Enquanto as
+# demais animações não chegam, pulo, dash, dano, agachar e oração seguem com o
+# sprite antigo; corrida, parado e os três ataques já usam o novo.
+const HD_ROOT = "res://assets/druida_hd/"
+# Ponto dos pés (em pixels do quadro) de cada conjunto, vindo de pivos.json.
+# Teste: druida em pixel art (versão "mock 5", borda suave). Corrida = folha de 11 quadros;
+# fora da corrida e do ataque usa o quadro parado. false volta ao druida do vídeo.
+const PIXEL_DRUID = true
+# Parado em pixel: quadro 1 fixo e uma piscada rápida (quadro 2) a cada PIXEL_BLINK_EVERY segundos.
+const PIXEL_BLINK_EVERY = 5.0
+const PIXEL_BLINK_TIME = 0.15
+const HD_PIVOTS = {"pixel_corrida": Vector2(58, 131), "pixel_parado": Vector2(42, 119), "corrida": Vector2(58, 116), "parado": Vector2(44, 118), "arranque": Vector2(62, 120), "ataque_parado": Vector2(89, 117), "ataque_correndo": Vector2(96, 115), "ataque_pulo": Vector2(66, 117),
+	"subida": Vector2(25, 106), "queda": Vector2(46, 96), "pouso": Vector2(58, 98), "agachar": Vector2(41, 92)}
+const HD_IDLE_FRAME_TIME = 0.083
+# Transições parado <-> correndo, só visuais (velocidade e freio não mudam).
+# "arranque" é o druida saindo do parado (q01 em pé ... q13 já correndo).
+# Ao começar a correr toca q02..q06; o q07 equivale ao q01 da corrida.
+const HD_START_FIRST = 1
+const HD_START_LAST = 5
+const HD_START_STEP = 0.025
+# Ao parar, toca o arranque ao contrário a partir do quadro mais parecido com
+# a pose atual da corrida (um índice do arranque para cada quadro da corrida).
+const HD_STOP_ENTRY = [6, 8, 10, 11, 12, 4, 7, 9, 10, 11, 12, 4]
+const HD_STOP_STEP = 0.015
+static var hd_sets: Dictionary = {}
+var hd_attack = "ataque_parado"
+var hd_transition = ""
+var hd_transition_time = 0.0
+var hd_transition_from = 0
+var hd_transition_index = 0
+var hd_previous_state = "idle"
+var hd_run_offset = 0.0
+var hd_last_run_index = 0
+var hd_idle_time = 0.0
+
+static func hd_frames(set_name: String) -> Array:
+	if not hd_sets.has(set_name):
+		var frames: Array = []
+		var index = 1
+		while ResourceLoader.exists(HD_ROOT + "%s/q%02d.png" % [set_name, index]):
+			frames.append(load(HD_ROOT + "%s/q%02d.png" % [set_name, index]))
+			index += 1
+		hd_sets[set_name] = frames
+	return hd_sets[set_name]
+
+func show_idle_hd() -> void:
+	# Teste: druida parado (sem controle) desenhado com os quadros novos, ex.: no nascimento.
+	motion_state = "idle"
+	_apply_hd_sprite()
+
+func _apply_hd_sprite() -> void:
+	var set_name = ""
+	var frames: Array = []
+	var index = 0
+	_update_hd_transition()
+	if hd_transition != "":
+		set_name = "arranque"
+		frames = hd_frames(set_name)
+		index = clampi(hd_transition_index, 0, frames.size() - 1)
+	elif motion_state == "run":
+		set_name = "corrida"
+		frames = hd_frames(set_name)
+		if not frames.is_empty():
+			index = int(maxf(0.0, run_distance - hd_run_offset) / RUN_CYCLE_DISTANCE * frames.size()) % frames.size()
+			hd_last_run_index = index
+	elif motion_state == "idle":
+		set_name = "parado"
+		frames = hd_frames(set_name)
+		if not frames.is_empty():
+			# Vai-e-volta (1..12..2): o trecho do vídeo é uma respiração só, sem emenda de loop.
+			var cycle = frames.size() * 2 - 2
+			var step = int(hd_idle_time / HD_IDLE_FRAME_TIME) % cycle
+			index = step if step < frames.size() else cycle - step
+	elif motion_state in ["rise", "fall", "crouch", "brake"]:
+		# Poses que seguram o último quadro enquanto o estado dura.
+		set_name = {"rise": "subida", "fall": "queda", "crouch": "agachar", "brake": "parado"}[motion_state]
+		frames = hd_frames(set_name)
+		var frame_time = {"rise": 0.08, "fall": 0.1, "crouch": 0.05, "brake": 1.0}[motion_state]
+		index = mini(int(motion_elapsed / frame_time), frames.size() - 1)
+	elif motion_state == "land":
+		set_name = "pouso"
+		frames = hd_frames(set_name)
+		index = clampi(int((0.1 - land_pulse) / 0.1 * frames.size()), 0, frames.size() - 1)
+	elif motion_state == "attack":
+		set_name = hd_attack
+		frames = hd_frames(set_name)
+		# Mesma duração do golpe antigo: o dano continua no mesmo instante.
+		var progress = clampf(1.0 - attack_time / ATTACK_DURATION, 0.0, 0.999)
+		index = int(progress * frames.size())
+	if PIXEL_DRUID and set_name != "" and not set_name.begins_with("ataque"):
+		if set_name == "corrida":
+			set_name = "pixel_corrida"
+			frames = hd_frames(set_name)
+			index = int(maxf(0.0, run_distance - hd_run_offset) / RUN_CYCLE_DISTANCE * frames.size()) % frames.size()
+		else:
+			set_name = "pixel_parado"
+			frames = hd_frames(set_name)
+			index = 0
+			if motion_state == "idle" and frames.size() >= 2:
+				index = 1 if fmod(hd_idle_time, PIXEL_BLINK_EVERY) > PIXEL_BLINK_EVERY - PIXEL_BLINK_TIME else 0
+	if set_name == "" or frames.is_empty():
+		sprite.centered = true
+		sprite.offset = Vector2.ZERO
+		sprite.scale = Vector2.ONE * PixelArt.SCALE
+		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		return
+	var texture: Texture2D = frames[index]
+	# Teste: os quadros já vêm 1,5x maiores (ampliados fora do jogo, sem embaçar);
+	# desenha em escala 1. A caixa de colisão continua a mesma.
+	var pivot: Vector2 = HD_PIVOTS[set_name] * 1.5
+	sprite.texture = texture
+	sprite.centered = false
+	sprite.scale = Vector2.ONE
+	sprite.position = Vector2.ZERO
+	# Teste: druida em resolução cheia, ilustrado como a intro.
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if set_name.begins_with("pixel_") else CanvasItem.TEXTURE_FILTER_LINEAR
+	# Espelhado, o pé fica do outro lado do quadro.
+	var pivot_x = texture.get_width() - pivot.x if sprite.flip_h else pivot.x
+	sprite.offset = Vector2(-pivot_x, -pivot.y)
+
+func _update_hd_transition() -> void:
+	var dt = get_physics_process_delta_time()
+	var frames = hd_frames("arranque")
+	if frames.is_empty():
+		hd_transition = ""
+	elif motion_state == "run" and hd_previous_state in ["idle", "brake"]:
+		# Se ainda estava parando, retoma o arranque da pose em que estava.
+		hd_transition_from = hd_transition_index if hd_transition == "stop" else HD_START_FIRST
+		hd_transition = "start"
+		hd_transition_time = 0.0
+	elif motion_state in ["idle", "brake"] and hd_previous_state == "run":
+		hd_transition_from = hd_transition_index if hd_transition == "start" else HD_STOP_ENTRY[hd_last_run_index % HD_STOP_ENTRY.size()]
+		hd_transition = "stop"
+		hd_transition_time = 0.0
+	elif motion_state not in ["run", "idle", "brake"]:
+		hd_transition = ""
+	hd_previous_state = motion_state
+	if motion_state == "idle":
+		hd_run_offset = 0.0  # run_distance também zera no parado
+	hd_idle_time = hd_idle_time + dt if motion_state == "idle" and hd_transition == "" else 0.0
+	if hd_transition == "":
+		return
+	hd_transition_time += dt
+	if hd_transition == "start":
+		hd_transition_index = hd_transition_from + int(hd_transition_time / HD_START_STEP)
+		if hd_transition_index > HD_START_LAST:
+			# A corrida começa do q01, que continua o último quadro do arranque.
+			hd_transition = ""
+			hd_run_offset = run_distance
+	else:
+		hd_transition_index = hd_transition_from - int(hd_transition_time / HD_STOP_STEP)
+		if hd_transition_index < 0:
+			hd_transition = ""
+			hd_transition_index = 0
+
 func timed_frame(clip: String, elapsed: float, duration: float) -> int:
 	return clampi(int(elapsed / duration * PixelArt.motion_count(clip)),0,PixelArt.motion_count(clip)-1)
 
@@ -362,7 +527,8 @@ func ghost_rect(ghost: Dictionary) -> Rect2:
 func _draw() -> void:
 	for ghost in ghosts:
 		draw_texture_rect(ghost.texture, ghost_rect(ghost), false, Color(0.45, 1, 0.8, ghost.life * 2.8))
-	for cell in attack_trail_cells():
+	# O druida novo já traz o rastro verde no próprio sprite do golpe.
+	for cell in ([] if not hd_frames(hd_attack).is_empty() else attack_trail_cells()):
 		var color = Color("594334")
 		if cell.position.y in [float(SLASH_CENTER_Y - 4), float(SLASH_CENTER_Y)]:
 			color = Color("66806d")

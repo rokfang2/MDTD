@@ -1,0 +1,38 @@
+{
+ "corrida": [
+  50,
+  111
+ ],
+ "parado": [
+  28,
+  106
+ ],
+ "ataque_parado": [
+  89,
+  117
+ ],
+ "ataque_correndo": [
+  96,
+  115
+ ],
+ "ataque_pulo": [
+  66,
+  117
+ ],
+ "subida": [
+  25,
+  106
+ ],
+ "queda": [
+  46,
+  96
+ ],
+ "pouso": [
+  58,
+  98
+ ],
+ "agachar": [
+  41,
+  92
+ ]
+}

@@ -18,16 +18,23 @@ const SPAWN = Vector2(640, 590)
 const LOTUS_POS = Vector2(640, 590)
 const EXIT_X = 1220.0
 const GROUND = Rect2(-50, 590, 1380, 200)
-const BACKDROP = "res://assets/textures/Ruínas Místicas na Floresta Púrpura.png"
+const BACKDROP = "res://assets/textures/santuario_aprovado.png"
 # O fundo é erguido um pouco para a base da imagem não competir com o chão
 # visível: as escadas da imagem passam a ficar atrás dos personagens e o
 # chão desenhado (y 590) vira o piso onde eles pisam.
-const BACKDROP_LIFT = 40.0
+const BACKDROP_LIFT = 0.0
+
+# Teste: altura dos oradores ajoelhados na tela.
+const NPC_HEIGHT = 120.0
+# Margem do lago: o druida não passa daqui para a esquerda.
+const LAKE_EDGE_X = 400.0
+const LAKE_LINE = "Águas tão puras quanto a alma que ecoa na floresta."
 
 const NPCS = [
-	{"x": 180.0, "flip": false, "variant": 0, "tint": 0, "line": "Quando sair daqui, siga para a direita. A luz lembra o caminho."},
-	{"x": 300.0, "flip": true, "variant": 1, "tint": 1, "line": "A luz não nos deixou. Ela só estava esperando você nascer."},
-	{"x": 450.0, "flip": false, "variant": 0, "tint": 2, "line": "Oramos tanto que a lótus abriu os olhos."},
-	{"x": 840.0, "flip": false, "variant": 1, "tint": 0, "line": "Leve uma pétala. É pouco, mas é tudo o que nos resta."},
-	{"x": 1010.0, "flip": true, "variant": 0, "tint": 1, "line": "Lá fora, a floresta já não reconhece os próprios filhos."},
+	{"art": 1, "x": 450.0, "flip": false, "variant": 0, "tint": 0, "line": "Quando sair daqui, siga para a direita. A luz lembra o caminho."},
+	{"art": 2, "x": 540.0, "flip": false, "variant": 1, "tint": 1, "line": "A luz não nos deixou. Ela só estava esperando você nascer."},
+	{"art": 3, "x": 740.0, "flip": true, "variant": 0, "tint": 2, "line": "Oramos tanto que a lótus abriu os olhos."},
+	{"art": 4, "x": 830.0, "flip": true, "variant": 1, "tint": 0, "line": "Leve uma pétala. É pouco, mas é tudo o que nos resta."},
+	{"art": 5, "x": 920.0, "flip": true, "variant": 0, "tint": 1, "line": "Lá fora, a floresta já não reconhece os próprios filhos."},
+	{"art": 6, "x": 1010.0, "flip": true, "variant": 1, "tint": 2, "line": "As raízes ainda lembram o seu nome. Não deixe que esqueçam."},
 ]

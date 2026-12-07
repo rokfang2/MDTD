@@ -80,6 +80,8 @@ func _ready() -> void:
 		start_world("arena")
 	elif "--trail" in args:
 		start_world("trail")
+	elif "--santuario" in args:
+		start_world("sanctuary")
 	for arg in args:
 		if arg.begins_with("--capture="):
 			captures.append(arg.trim_prefix("--capture="))
@@ -664,7 +666,12 @@ func _draw() -> void:
 			draw_rect(Rect2(at.snapped(Vector2(4, 4)), Vector2(4, 4)), Color(0.7, 1, 0.8, 0.2 + sin(clock + i) * 0.15))
 
 func _capture() -> void:
-	await get_tree().create_timer(0.7).timeout
+	# Teste: --capture-delay=SEGUNDOS para fotografar mais tarde (ex.: no meio do nascimento).
+	var delay = 0.7
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--capture-delay="):
+			delay = float(arg.trim_prefix("--capture-delay="))
+	await get_tree().create_timer(delay).timeout
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(captures[0])
 	await shutdown()

@@ -5,6 +5,11 @@ const SCALE = 4.0
 const Atlas = preload("res://scripts/style_atlas.gd")
 static var cache: Dictionary = {}
 static var baselines: Dictionary = {}
+# Ampliação por textura, para artes novas em grade mais fina que a do atlas (padrão SCALE).
+static var scales: Dictionary = {}
+# Formiga nova (teste): 4 quadros de caminhada, olhando para a esquerda, desenhados 3x.
+const NEW_ANT = "res://assets/inimigos/formiga/q%02d.png"
+const NEW_ANT_SCALE = 3.0
 static var hero_palette: Array[Color] = []
 
 # Atlas de movimento tem canvas e origem comuns; nunca recortar cada pose
@@ -157,6 +162,8 @@ static func insect(flying: bool = false, frame: int = 0, spitter: bool = false) 
 	var key = "insect_%s_%d_%s" % [flying,frame,spitter]
 	if cache.has(key):
 		return cache[key]
+	if not flying and ResourceLoader.exists(NEW_ANT % (frame + 1)):
+		return _new_ant(key, frame, spitter)
 	var pixels = Atlas.pixels((12 if flying else 8)+frame)
 	var ratio = minf(36.0/pixels.get_width(),32.0/pixels.get_height())
 	pixels.resize(roundi(pixels.get_width()*ratio),roundi(pixels.get_height()*ratio),Image.INTERPOLATE_NEAREST)
@@ -170,6 +177,23 @@ static func insect(flying: bool = false, frame: int = 0, spitter: bool = false) 
 	var canvas = Image.create(36,32,false,Image.FORMAT_RGBA8)
 	canvas.blit_rect(pixels,Rect2i(Vector2i.ZERO,pixels.get_size()),Vector2i((36-pixels.get_width())/2,32-pixels.get_height()))
 	return _remember(key,canvas)
+
+static func _new_ant(key: String, frame: int, spitter: bool) -> Texture2D:
+	var pixels = (load(NEW_ANT % (frame + 1)) as Texture2D).get_image()
+	pixels.convert(Image.FORMAT_RGBA8)
+	_clean_alpha(pixels)
+	if spitter:
+		# Cuspidora: os cogumelos laranja das costas viram magenta.
+		for y in range(int(pixels.get_height() * 0.45)):
+			for x in range(pixels.get_width()):
+				var color = pixels.get_pixel(x,y)
+				if color.a > 0.5 and color.r > 0.55 and color.g > 0.25 and color.b < 0.45 and color.r > color.g:
+					pixels.set_pixel(x,y,Color("ff78e7") if color.g > 0.6 else Color("d630c9"))
+	var texture = ImageTexture.create_from_image(pixels)
+	cache[key] = texture
+	baselines[texture.get_instance_id()] = pixels.get_used_rect().end.y
+	scales[texture.get_instance_id()] = NEW_ANT_SCALE
+	return texture
 
 static func prayer(frame: int = 0) -> Texture2D:
 	return motion("pray",frame)
@@ -285,8 +309,12 @@ static func _clean_alpha(pixels: Image) -> void:
 static func foot(texture: Texture2D) -> float:
 	return float(baselines.get(texture.get_instance_id(),texture.get_height()))
 
+static func scale_of(texture: Texture2D) -> float:
+	return float(scales.get(texture.get_instance_id(),SCALE))
+
 static func offset_y(texture: Texture2D) -> float:
-	return (texture.get_height()*0.5-foot(texture))*SCALE
+	return (texture.get_height()*0.5-foot(texture))*scale_of(texture)
 
 static func floor_rect(texture: Texture2D, at: Vector2) -> Rect2:
-	return Rect2(at+Vector2(-texture.get_width()*SCALE*0.5,-foot(texture)*SCALE),texture.get_size()*SCALE)
+	var s = scale_of(texture)
+	return Rect2(at+Vector2(-texture.get_width()*s*0.5,-foot(texture)*s),texture.get_size()*s)

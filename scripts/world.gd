@@ -100,6 +100,17 @@ var reward_claim_pending = false
 var audio = null
 var memory_emitters: Dictionary = {}
 var lotus_emitters: Array = []
+# Nascimento no santuário: luz desce, a lótus dourada abre, o druida aparece,
+# a lótus brilha e fecha enquanto a luz some. Só então o jogador assume.
+const BIRTH_LIGHT_IN = 1.4    # a luz desce sobre o ponto e o botão surge
+const BIRTH_OPEN = 1.2        # seis quadros de abertura
+const BIRTH_GLOW = 2.6        # druida de pé, lótus brilhando
+const BIRTH_CLOSE = 1.4       # lótus fecha e a luz some
+const BIRTH_LOTUS_BASE = 578.0
+var birth_t = -1.0
+var birth_lotus: Sprite2D
+var birth_light: Sprite2D
+var birth_frames = {"abre": [], "brilho": []}
 var fly_emitters: Dictionary = {}
 
 # Largura do mundo atual: a sala, na fase 1; o mapa linear, nas outras fases.
@@ -168,32 +179,45 @@ func _ready() -> void:
 			backdrop.scale = Vector2.ONE * fit
 			backdrop.position = Vector2(640, 360 - Sanctuary.BACKDROP_LIFT)
 			backdrop.z_index = -5
+			# Teste: imagem já em 1280x720 com o enquadramento final: desenhada 1:1, sem embaçar.
 			backdrop.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			add_child(backdrop)
-		# Chão visível no nível dos personagens (y 590), com o mesmo
-		# desenho de solo da trilha (faixa de terra + grama). O terreno
-		# do santuário não usa o fundo próprio de terrain.gd.
-		var terrain = preload("res://scripts/terrain.gd").new()
-		terrain.mode = "sanctuary"
-		terrain.Level = Level
-		terrain.z_index = -4
-		add_child(terrain)
+		# Teste: o chão já faz parte da imagem do santuário; sem faixa de solo por cima.
 		platforms = [Sanctuary.GROUND]
-		var lotus_tex = PixelArt.golden_lotus()
-		var lotus = Sprite2D.new()
-		lotus.texture = lotus_tex
-		lotus.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		lotus.scale = Vector2.ONE * PixelArt.SCALE
-		lotus.position = PixelArt.floor_rect(lotus_tex, Sanctuary.LOTUS_POS).get_center()
-		lotus.z_index = 5
-		add_child(lotus)
-		for data in Sanctuary.NPCS:
-			var npc_tex = PixelArt.plant_npc(int(data["variant"]), int(data.get("tint", 0)))
+		# Teste: lótus dourada nova (quadros já no tamanho final, desenhados 1:1).
+		for kind in ["abre", "brilho"]:
+			for i in range(6 if kind == "abre" else 4):
+				birth_frames[kind].append(load("res://assets/textures/lotus/dourada_%s_%d.png" % [kind, i]))
+		birth_light = Sprite2D.new()
+		birth_light.texture = _birth_light_texture()
+		birth_light.centered = false
+		birth_light.scale = Vector2(2.6, 1.2)
+		birth_light.position = Vector2(Sanctuary.LOTUS_POS.x - 64 * 2.6, BIRTH_LOTUS_BASE + 20 - 512 * 1.2)
+		var glow_mat = CanvasItemMaterial.new()
+		glow_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		birth_light.material = glow_mat
+		birth_light.modulate.a = 0.0
+		birth_light.z_index = 3
+		add_child(birth_light)
+		birth_lotus = Sprite2D.new()
+		birth_lotus.centered = false
+		birth_lotus.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		birth_lotus.z_index = 6
+		add_child(birth_lotus)
+		_show_birth_frame(birth_frames["abre"][0])
+		birth_lotus.modulate.a = 0.0
+		birth_t = 0.0
+		for i in range(Sanctuary.NPCS.size()):
+			var data = Sanctuary.NPCS[i]
+			# Teste: oradores em pixel (folha de 6); "art" escolhe o desenho, todos virados para a direita na arte.
+			var npc_tex = load("res://assets/textures/orador_pixel_%d.png" % int(data.get("art", int(data["variant"]) + 1))) as Texture2D
 			var npc = Sprite2D.new()
 			npc.texture = npc_tex
-			npc.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			npc.scale = Vector2.ONE * PixelArt.SCALE
-			npc.position = PixelArt.floor_rect(npc_tex, Vector2(float(data["x"]), 590)).get_center()
+			npc.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+			# Imagem já no tamanho final (escala 1), reduzida fora do jogo com boa qualidade: sem embaçar.
+			var npc_scale = 1.0   # Teste: oradores em pixel já no tamanho final (mesma escala para os seis)
+			npc.scale = Vector2.ONE * npc_scale
+			npc.position = Vector2(float(data["x"]), 574 - npc_tex.get_height() * npc_scale / 2.0)
 			npc.flip_h = bool(data["flip"])
 			npc.z_index = 5
 			add_child(npc)
@@ -232,6 +256,9 @@ func _ready() -> void:
 			exit_grace = 0.8
 	elif mode == "sanctuary":
 		player.position = Sanctuary.SPAWN
+		if birth_t >= 0.0:
+			respawn_hold = true
+			player.enabled = false
 	else:
 		player.position = Vector2(220, 590)
 	if mode == "trail" and checkpoint_lit and (not use_rooms or checkpoint_room == room_id):
@@ -407,8 +434,17 @@ func _physics_process(dt: float) -> void:
 		use_lavanda()
 	queue_redraw()
 
-func _tick_sanctuary(_dt: float) -> void:
-	player.position.x = clampf(player.position.x, 25, 1255)
+func _tick_sanctuary(dt: float) -> void:
+	if birth_t >= 0.0:
+		_tick_birth(dt)
+		return
+	# O lago fecha o lado esquerdo: o druida para na margem.
+	player.position.x = clampf(player.position.x, Sanctuary.LAKE_EDGE_X, 1255)
+	if player.position.x < Sanctuary.LAKE_EDGE_X + 45 and player.is_on_floor():
+		prompt = "E  ·  contemplar as águas"
+		if Input.is_action_just_pressed("interact") and player.enabled:
+			toast.emit(Sanctuary.LAKE_LINE)
+		return
 	for npc in sanctuary_npcs:
 		if absf(player.position.x - float(npc["x"])) < 70 and player.is_on_floor():
 			prompt = "E  ·  ouvir a planta"
@@ -419,6 +455,59 @@ func _tick_sanctuary(_dt: float) -> void:
 		prompt = "E  ·  seguir para a trilha"
 		if Input.is_action_just_pressed("interact") and player.enabled:
 			entered_trail.emit()
+
+func _tick_birth(dt: float) -> void:
+	birth_t += dt
+	var t = birth_t
+	if not respawn_hold:
+		player.show_idle_hd()
+	var t_open = BIRTH_LIGHT_IN
+	var t_glow = t_open + BIRTH_OPEN
+	var t_close = t_glow + BIRTH_GLOW
+	var opens: Array = birth_frames["abre"]
+	# A luz cresce no começo e some enquanto a lótus fecha.
+	var light = clampf(t / BIRTH_LIGHT_IN, 0.0, 1.0) if t < t_close else 1.0 - clampf((t - t_close) / BIRTH_CLOSE, 0.0, 1.0)
+	birth_light.modulate.a = light * (0.9 + 0.1 * sin(clock * 3.0))
+	if t < t_open:
+		_show_birth_frame(opens[0])
+		birth_lotus.modulate.a = clampf((t - 0.4) / 0.8, 0.0, 1.0)
+	elif t < t_glow:
+		birth_lotus.modulate.a = 1.0
+		_show_birth_frame(opens[mini(opens.size() - 1, int((t - t_open) / BIRTH_OPEN * opens.size()))])
+	elif t < t_close:
+		var glow: Array = birth_frames["brilho"]
+		_show_birth_frame(glow[int((t - t_glow) * 8.0) % glow.size()])
+		if respawn_hold:
+			# A lótus abriu: o druida surge na frente dela.
+			respawn_hold = false
+			burst(Vector2(Sanctuary.LOTUS_POS.x, BIRTH_LOTUS_BASE - 60), Color("ffdfa0"), 18)
+			sound.emit("lotus_renascimento")
+		player.modulate.a = clampf((t - t_glow) / 0.7, 0.0, 1.0)
+	elif t < t_close + BIRTH_CLOSE:
+		var back = int((t - t_close) / BIRTH_CLOSE * opens.size())
+		_show_birth_frame(opens[clampi(opens.size() - 1 - back, 0, opens.size() - 1)])
+	else:
+		_show_birth_frame(opens[0])
+		birth_light.visible = false
+		player.modulate.a = 1.0
+		player.enabled = true
+		birth_t = -1.0
+
+func _show_birth_frame(texture: Texture2D) -> void:
+	# Base da flor no chão, centrada no ponto da lótus.
+	birth_lotus.texture = texture
+	birth_lotus.position = Vector2(Sanctuary.LOTUS_POS.x - texture.get_width() / 2.0, BIRTH_LOTUS_BASE - texture.get_height() + 3)
+
+func _birth_light_texture() -> Texture2D:
+	# Coluna de luz quente: forte no meio e embaixo, some nas bordas e no alto.
+	var image = Image.create(128, 512, false, Image.FORMAT_RGBA8)
+	for y in range(512):
+		var v = float(y) / 511.0
+		for x in range(128):
+			var u = absf(float(x) - 63.5) / 63.5
+			var a = pow(1.0 - u, 2.2) * (0.25 + 0.75 * v * v) + pow(1.0 - u, 6.0) * 0.35 * v
+			image.set_pixel(x, y, Color(1.0, 0.86, 0.55, clampf(a, 0.0, 1.0)))
+	return ImageTexture.create_from_image(image)
 
 func _tick_trail(dt: float) -> void:
 	player.position.x = clampf(player.position.x, 25, _world_width() - 25)
