@@ -40,7 +40,7 @@ func wait_for(predicate: Callable, max_frames: int) -> bool:
 
 func _run() -> void:
 	# --- dados do santuário ---------------------------------------------------
-	check(Sanctuary.NPCS.size() == 5, "santuário tem 5 plantas ajoelhadas")
+	check(Sanctuary.NPCS.size() == 4, "santuário tem 4 plantas ajoelhadas")
 	var lines_ok = true
 	var variants = {}
 	for npc in Sanctuary.NPCS:
@@ -109,26 +109,26 @@ func _run() -> void:
 	await frames(20)
 	check(game.world.mode == "sanctuary", "novo jogo começa no santuário")
 	check(game.world.enemies.is_empty(), "o santuário não tem inimigos")
-	check(game.world.sanctuary_npcs.size() == 5, "as 5 plantas aparecem no mundo")
+	check(game.world.sanctuary_npcs.size() == 4, "as 4 plantas aparecem no mundo")
 	var player = game.world.player
+	# O druida nasce da lótus: fica parado até a lótus fechar (~6,6 s).
+	check(not player.enabled, "o druida espera a lótus abrir antes de andar")
+	check(await wait_for(func(): return game.world.birth_t < 0.0 and player.enabled, 900), "o nascimento na lótus termina e libera o druida")
 	check(player.is_on_floor(), "o druida nasce sobre o chão do santuário")
 
-	# --- chão visível e fundo erguido ------------------------------------------
-	# O terreno desenha o solo no nível dos personagens (y 590) e o fundo
-	# fica 40px acima do centro, para a base da imagem não competir com o
-	# chão onde os NPCs pisam.
-	var terrain = null
-	var backdrop = null
+	# --- chão e fundo -------------------------------------------------------------
+	# O chão já faz parte da imagem do santuário: não há terreno desenhado por
+	# cima, só a colisão plana em y 590, onde os NPCs pisam.
+	var backdrop_sprite = null
 	for child in game.world.get_children():
-		if child.get_script() != null and child.get_script().resource_path == "res://scripts/terrain.gd":
-			terrain = child
 		if child is Sprite2D and child.texture != null and child.texture.resource_path == Sanctuary.BACKDROP:
-			backdrop = child
-	check(terrain != null and terrain.mode == "sanctuary", "o santuário tem o terreno com o chão visível")
-	check(backdrop != null and is_equal_approx(backdrop.position.y, 360.0 - Sanctuary.BACKDROP_LIFT), "o fundo do santuário fica erguido sobre o chão")
+			backdrop_sprite = child
+	check(game.world.platforms == [Sanctuary.GROUND], "o chão do santuário é a faixa plana da imagem")
+	check(backdrop_sprite != null and is_equal_approx(backdrop_sprite.position.y, 360.0 - Sanctuary.BACKDROP_LIFT), "o fundo do santuário fica erguido sobre o chão")
 
 	# --- falar com uma planta ---------------------------------------------------
-	player.position = Vector2(180, 590)
+	# Fora da margem do lago (LAKE_EDGE_X), em frente à primeira planta.
+	player.position = Vector2(float(Sanctuary.NPCS[0]["x"]), 590)
 	await frames(3)
 	await press("interact")
 	check(game.notice_label.text == String(Sanctuary.NPCS[0]["line"]), "ouvir a planta mostra a fala dela")
@@ -137,7 +137,7 @@ func _run() -> void:
 	player.position = Vector2(Sanctuary.EXIT_X, 590)
 	await frames(3)
 	await press("interact")
-	check(wait_for(func(): return game.world.mode == "trail", 10), "a saída do santuário entra na trilha")
+	check(await wait_for(func(): return game.world.mode == "trail", 10), "a saída do santuário entra na trilha")
 	player = game.world.player
 	check(player.is_on_floor(), "o druida chega à trilha sobre o chão")
 	print("RESULT: ", checks - failures, "/", checks, " sanctuary checks passed")

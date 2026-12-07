@@ -357,6 +357,22 @@ const HD_START_STEP = 0.025
 # a pose atual da corrida (um índice do arranque para cada quadro da corrida).
 const HD_STOP_ENTRY = [6, 8, 10, 11, 12, 4, 7, 9, 10, 11, 12, 4]
 const HD_STOP_STEP = 0.015
+# Teste: animações em pixel tiradas do vídeo do druida (12 quadros/s, ampliadas 3x).
+# Pivô em pixels da tela, já ampliado: no chão, os pés; no ar, o capuz mais a
+# altura do corpo. Todos alinhados ao druida parado (pixel_parado).
+const PIXEL_PIVOTS = {"pixel_parado": Vector2(63, 178.5), "pixel_idle": Vector2(69, 187.5), "pixel_dash": Vector2(111, 181.5),
+	"pixel_agachar": Vector2(93, 181.5), "pixel_subida": Vector2(75, 178.5), "pixel_queda": Vector2(105, 178.5),
+	"pixel_pouso": Vector2(105, 181.5), "pixel_arranque": Vector2(102, 184.5), "pixel_corrida": Vector2(117, 181.5),
+	"pixel_freada": Vector2(114, 181.5), "pixel_ataque": Vector2(69, 184.5)}
+const PIXEL_FPS = 12.0          # idle, subida e queda
+const PIXEL_FAST_FPS = 20.0     # arranque, freada, pouso e agachar: curtos para não atrasar o controle
+const PIXEL_DASH_FRAMES = 16    # só o impulso e o deslize do dash; o resto do vídeo é a volta a ficar de pé
+var px_previous_state = "idle"
+var px_start_time = -1.0
+var px_brake_time = -1.0
+var px_land_time = -1.0
+var px_idle_time = 0.0
+var px_run_offset = 0.0
 static var hd_sets: Dictionary = {}
 var hd_attack = "ataque_parado"
 var hd_transition = ""
@@ -422,17 +438,23 @@ func _apply_hd_sprite() -> void:
 		# Mesma duração do golpe antigo: o dano continua no mesmo instante.
 		var progress = clampf(1.0 - attack_time / ATTACK_DURATION, 0.0, 0.999)
 		index = int(progress * frames.size())
-	if PIXEL_DRUID and set_name != "" and not set_name.begins_with("ataque"):
-		if set_name == "corrida":
-			set_name = "pixel_corrida"
-			frames = hd_frames(set_name)
-			index = int(maxf(0.0, run_distance - hd_run_offset) / RUN_CYCLE_DISTANCE * frames.size()) % frames.size()
+	if PIXEL_DRUID and motion_state == "attack" and not hd_frames("pixel_ataque").is_empty():
+		# Ataque com o bastão de cipó (5 poses). O dano continua no fim da
+		# preparação: 1-2 na preparação, 3-4 na janela ativa, 5 na recuperação.
+		set_name = "pixel_ataque"
+		frames = hd_frames(set_name)
+		if attack_pending:
+			index = mini(1, int((ATTACK_DURATION - attack_time) / ATTACK_WINDUP_DURATION * 2))
+		elif attack_time > ATTACK_RECOVERY:
+			index = 2 if ATTACK_DURATION - ATTACK_WINDUP_DURATION - attack_time < 0.03 else 3
 		else:
-			set_name = "pixel_parado"
-			frames = hd_frames(set_name)
-			index = 0
-			if motion_state == "idle" and frames.size() >= 2:
-				index = 1 if fmod(hd_idle_time, PIXEL_BLINK_EVERY) > PIXEL_BLINK_EVERY - PIXEL_BLINK_TIME else 0
+			index = 4
+	elif PIXEL_DRUID and motion_state not in ["attack", "pray", "hurt"]:
+		# Oração e dano ainda não têm versão do vídeo: mantêm as poses próprias.
+		var pick = _pixel_video_frame()
+		set_name = pick[0]
+		frames = hd_frames(set_name)
+		index = clampi(pick[1], 0, maxi(0, frames.size() - 1))
 	if set_name == "" or frames.is_empty():
 		sprite.centered = true
 		sprite.offset = Vector2.ZERO
@@ -442,7 +464,7 @@ func _apply_hd_sprite() -> void:
 	var texture: Texture2D = frames[index]
 	# Teste: os quadros já vêm 1,5x maiores (ampliados fora do jogo, sem embaçar);
 	# desenha em escala 1. A caixa de colisão continua a mesma.
-	var pivot: Vector2 = HD_PIVOTS[set_name] * 1.5
+	var pivot: Vector2 = PIXEL_PIVOTS[set_name] if PIXEL_PIVOTS.has(set_name) else HD_PIVOTS[set_name] * 1.5
 	sprite.texture = texture
 	sprite.centered = false
 	sprite.scale = Vector2.ONE
@@ -452,6 +474,54 @@ func _apply_hd_sprite() -> void:
 	# Espelhado, o pé fica do outro lado do quadro.
 	var pivot_x = texture.get_width() - pivot.x if sprite.flip_h else pivot.x
 	sprite.offset = Vector2(-pivot_x, -pivot.y)
+
+func _pixel_video_frame() -> Array:
+	# Escolhe [conjunto, quadro] das animações do vídeo para o estado atual.
+	# Só visual: física, dano e tempos de controle continuam os mesmos.
+	var dt = get_physics_process_delta_time()
+	var state = motion_state
+	var was = px_previous_state
+	px_previous_state = state
+	if was in ["rise", "fall"] and state in ["land", "idle", "brake", "crouch"]:
+		px_land_time = 0.0
+	if state == "run" and was != "run":
+		px_start_time = 0.0
+		px_run_offset = run_distance
+	if was == "run" and state in ["idle", "brake"]:
+		px_brake_time = 0.0
+	if state in ["rise", "fall", "dash", "hurt", "run"]:
+		px_land_time = -1.0
+	if state != "run":
+		px_start_time = -1.0
+	if state not in ["idle", "brake"]:
+		px_brake_time = -1.0
+	for timer in ["px_start_time", "px_brake_time", "px_land_time"]:
+		if get(timer) >= 0.0:
+			set(timer, get(timer) + dt)
+	px_idle_time = px_idle_time + dt if state == "idle" else 0.0
+	if state == "dash":
+		return ["pixel_dash", int((DASH_DURATION - dash_time) / DASH_DURATION * PIXEL_DASH_FRAMES)]
+	if state == "rise":
+		return ["pixel_subida", mini(int(motion_elapsed * PIXEL_FPS), hd_frames("pixel_subida").size() - 1)]
+	if state == "fall":
+		return ["pixel_queda", mini(int(motion_elapsed * PIXEL_FPS), hd_frames("pixel_queda").size() - 1)]
+	if state == "crouch":
+		return ["pixel_agachar", mini(int(motion_elapsed * PIXEL_FAST_FPS), hd_frames("pixel_agachar").size() - 1)]
+	if state == "run":
+		var start_frames = hd_frames("pixel_arranque").size()
+		if px_start_time >= 0.0 and px_start_time * PIXEL_FAST_FPS < start_frames:
+			return ["pixel_arranque", int(px_start_time * PIXEL_FAST_FPS)]
+		# 42 quadros = 2 passadas completas, avançando pela distância percorrida.
+		var run_count = hd_frames("pixel_corrida").size()
+		return ["pixel_corrida", int(maxf(0.0, run_distance - px_run_offset) / (RUN_CYCLE_DISTANCE * 2.0) * run_count) % run_count]
+	if px_land_time >= 0.0 and px_land_time * PIXEL_FAST_FPS < hd_frames("pixel_pouso").size():
+		return ["pixel_pouso", int(px_land_time * PIXEL_FAST_FPS)]
+	if px_brake_time >= 0.0 and px_brake_time * PIXEL_FAST_FPS < hd_frames("pixel_freada").size():
+		return ["pixel_freada", int(px_brake_time * PIXEL_FAST_FPS)]
+	var idle_count = hd_frames("pixel_idle").size()
+	if idle_count == 0:
+		return ["pixel_parado", 0]
+	return ["pixel_idle", int(px_idle_time * PIXEL_FPS) % idle_count]
 
 func _update_hd_transition() -> void:
 	var dt = get_physics_process_delta_time()
