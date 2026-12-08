@@ -100,17 +100,26 @@ var reward_claim_pending = false
 var audio = null
 var memory_emitters: Dictionary = {}
 var lotus_emitters: Array = []
-# Nascimento no santuário: luz desce, a lótus dourada abre, o druida aparece,
-# a lótus brilha e fecha enquanto a luz some. Só então o jogador assume.
-const BIRTH_LIGHT_IN = 1.4    # a luz desce sobre o ponto e o botão surge
-const BIRTH_OPEN = 1.2        # seis quadros de abertura
-const BIRTH_GLOW = 2.6        # druida de pé, lótus brilhando
-const BIRTH_CLOSE = 1.4       # lótus fecha e a luz some
+# Nascimento no santuário: luz desce, o broto vira lótus dourada, o druida sobe
+# de dentro dela e sai; a luz some e a lótus fica aberta, brilhando, para sempre.
+const BIRTH_LIGHT_IN = 1.4    # a luz desce sobre o ponto e o broto cresce até virar botão
+const BIRTH_OPEN = 1.2        # nove quadros de abertura
+const BIRTH_GLOW = 2.6        # druida sobe de dentro da lótus e sai
+const BIRTH_CLOSE = 1.4       # a luz some (a lótus continua aberta)
+const BIRTH_RISE_START = 0.2  # segundos de brilho antes de o capuz aparecer
+const BIRTH_RISE = 1.4        # tempo da subida
+const BIRTH_STEP_OUT = 2.0    # quando ele sai da flor e vira o druida jogável
+const BIRTH_FRONT_ROW = 44    # linha da lótus (pixel nativo) onde fica o corte do druida, atrás das pétalas da frente
 const BIRTH_LOTUS_BASE = 578.0
 var birth_t = -1.0
 var birth_lotus: Sprite2D
 var birth_light: Sprite2D
-var birth_frames = {"abre": [], "brilho": []}
+var birth_druid: Sprite2D     # druida de frente subindo (só a parte acima do quadril)
+var birth_front: Sprite2D     # pétalas da frente, por cima do druida
+var birth_frames = {"broto": [], "abre": [], "brilho": [], "frente": []}
+const BIRTH_FRAME_COUNT = {"broto": 6, "abre": 9, "brilho": 3, "frente": 3}
+const BIRTH_GLOW_ORDER = [0, 1, 2, 1]   # o brilho pulsa e volta
+const BIRTH_GLOW_FPS = 3.0              # quadros de brilho por segundo (menor = pulsa mais devagar)
 var fly_emitters: Dictionary = {}
 
 # Largura do mundo atual: a sala, na fase 1; o mapa linear, nas outras fases.
@@ -184,9 +193,9 @@ func _ready() -> void:
 			add_child(backdrop)
 		# Teste: o chão já faz parte da imagem do santuário; sem faixa de solo por cima.
 		platforms = [Sanctuary.GROUND]
-		# Teste: lótus dourada nova (quadros já no tamanho final, desenhados 1:1).
-		for kind in ["abre", "brilho"]:
-			for i in range(6 if kind == "abre" else 4):
+		# Teste: lótus dourada em pixel art (quadros já ampliados 3x, desenhados 1:1).
+		for kind in BIRTH_FRAME_COUNT:
+			for i in range(BIRTH_FRAME_COUNT[kind]):
 				birth_frames[kind].append(load("res://assets/textures/lotus/dourada_%s_%d.png" % [kind, i]))
 		birth_light = Sprite2D.new()
 		birth_light.texture = _birth_light_texture()
@@ -201,10 +210,24 @@ func _ready() -> void:
 		add_child(birth_light)
 		birth_lotus = Sprite2D.new()
 		birth_lotus.centered = false
-		birth_lotus.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		birth_lotus.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		birth_lotus.z_index = 6
 		add_child(birth_lotus)
-		_show_birth_frame(birth_frames["abre"][0])
+		birth_druid = Sprite2D.new()
+		birth_druid.texture = load("res://assets/textures/lotus/druida_subindo.png")
+		birth_druid.centered = false
+		birth_druid.region_enabled = true
+		birth_druid.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		birth_druid.z_index = 7
+		birth_druid.visible = false
+		add_child(birth_druid)
+		birth_front = Sprite2D.new()
+		birth_front.centered = false
+		birth_front.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		birth_front.z_index = 8
+		birth_front.visible = false
+		add_child(birth_front)
+		_show_birth_frame(birth_frames["broto"][0])
 		birth_lotus.modulate.a = 0.0
 		birth_t = 0.0
 		for i in range(Sanctuary.NPCS.size()):
@@ -242,6 +265,8 @@ func _ready() -> void:
 		ground.add_child(shape)
 		add_child(ground)
 	player = Druid.new()
+	if mode == "sanctuary":
+		player.min_x = Sanctuary.LAKE_EDGE_X
 	player.z_index = 10
 	player.has_fragment = flower
 	if mode == "trail":
@@ -438,9 +463,13 @@ func _tick_sanctuary(dt: float) -> void:
 	if birth_t >= 0.0:
 		_tick_birth(dt)
 		return
+	if birth_lotus:
+		_show_birth_glow(clock)   # depois do nascimento a lótus fica aberta, brilhando
 	# O lago fecha o lado esquerdo: o druida para na margem.
 	player.position.x = clampf(player.position.x, Sanctuary.LAKE_EDGE_X, 1255)
-	if player.position.x < Sanctuary.LAKE_EDGE_X + 45 and player.is_on_floor():
+	if player.position.x <= Sanctuary.LAKE_EDGE_X and player.velocity.x < 0:
+		player.velocity.x = 0.0   # parou na margem: sem correr contra parede invisível
+	if player.position.x < Sanctuary.LAKE_EDGE_X + 20 and player.is_on_floor():
 		prompt = "E  ·  contemplar as águas"
 		if Input.is_action_just_pressed("interact") and player.enabled:
 			toast.emit(Sanctuary.LAKE_LINE)
@@ -469,29 +498,51 @@ func _tick_birth(dt: float) -> void:
 	var light = clampf(t / BIRTH_LIGHT_IN, 0.0, 1.0) if t < t_close else 1.0 - clampf((t - t_close) / BIRTH_CLOSE, 0.0, 1.0)
 	birth_light.modulate.a = light * (0.9 + 0.1 * sin(clock * 3.0))
 	if t < t_open:
-		_show_birth_frame(opens[0])
-		birth_lotus.modulate.a = clampf((t - 0.4) / 0.8, 0.0, 1.0)
+		# O broto aparece e cresce até virar botão enquanto a luz desce.
+		var sprouts: Array = birth_frames["broto"]
+		var grow = clampf((t - 0.3) / (BIRTH_LIGHT_IN - 0.3), 0.0, 0.999)
+		_show_birth_frame(sprouts[int(grow * sprouts.size())])
+		birth_lotus.modulate.a = clampf((t - 0.2) / 0.3, 0.0, 1.0)
 	elif t < t_glow:
 		birth_lotus.modulate.a = 1.0
 		_show_birth_frame(opens[mini(opens.size() - 1, int((t - t_open) / BIRTH_OPEN * opens.size()))])
 	elif t < t_close:
-		var glow: Array = birth_frames["brilho"]
-		_show_birth_frame(glow[int((t - t_glow) * 8.0) % glow.size()])
-		if respawn_hold:
-			# A lótus abriu: o druida surge na frente dela.
+		var g = t - t_glow
+		var k = _show_birth_glow(g)
+		var out = g >= BIRTH_STEP_OUT
+		# O druida sobe de dentro da flor: mostra só o topo do desenho, cortado atrás das pétalas da frente.
+		var rise = clampf((g - BIRTH_RISE_START) / BIRTH_RISE, 0.0, 1.0)
+		rise = 1.0 - pow(1.0 - rise, 2.0)
+		var w = float(birth_druid.texture.get_width())
+		var h = roundf(birth_druid.texture.get_height() * rise / 3.0) * 3.0
+		birth_druid.visible = not out and h > 0.0
+		birth_druid.region_rect = Rect2(0, 0, w, h)
+		birth_druid.position = Vector2(Sanctuary.LOTUS_POS.x - roundf(w / 6.0) * 3.0, birth_lotus.position.y + BIRTH_FRONT_ROW * 3 - h)
+		birth_front.visible = not out
+		birth_front.texture = birth_frames["frente"][k]
+		birth_front.position = birth_lotus.position
+		if out and respawn_hold:
+			# Ele sai da flor: vira o druida jogável, de pé na frente dela.
 			respawn_hold = false
 			burst(Vector2(Sanctuary.LOTUS_POS.x, BIRTH_LOTUS_BASE - 60), Color("ffdfa0"), 18)
 			sound.emit("lotus_renascimento")
-		player.modulate.a = clampf((t - t_glow) / 0.7, 0.0, 1.0)
+		player.modulate.a = clampf((g - BIRTH_STEP_OUT) / 0.25, 0.0, 1.0)
 	elif t < t_close + BIRTH_CLOSE:
-		var back = int((t - t_close) / BIRTH_CLOSE * opens.size())
-		_show_birth_frame(opens[clampi(opens.size() - 1 - back, 0, opens.size() - 1)])
+		_show_birth_glow(t)
+		birth_druid.visible = false
+		birth_front.visible = false
+		player.modulate.a = 1.0
 	else:
-		_show_birth_frame(opens[0])
 		birth_light.visible = false
 		player.modulate.a = 1.0
 		player.enabled = true
 		birth_t = -1.0
+
+func _show_birth_glow(time: float) -> int:
+	# Lótus aberta pulsando; devolve o quadro usado (para as pétalas da frente acompanharem).
+	var k = BIRTH_GLOW_ORDER[int(time * BIRTH_GLOW_FPS) % BIRTH_GLOW_ORDER.size()]
+	_show_birth_frame(birth_frames["brilho"][k])
+	return k
 
 func _show_birth_frame(texture: Texture2D) -> void:
 	# Base da flor no chão, centrada no ponto da lótus.

@@ -133,6 +133,18 @@ func _run() -> void:
 	await press("interact")
 	check(game.notice_label.text == String(Sanctuary.NPCS[0]["line"]), "ouvir a planta mostra a fala dela")
 
+	# --- margem do lago: segurar "esquerda" não faz o druida correr nem virar ---
+	player.position = Vector2(Sanctuary.LAKE_EDGE_X, 590)
+	player.velocity = Vector2.ZERO
+	player.facing = 1.0
+	await frames(3)
+	Input.action_press("left")
+	await frames(10)
+	var lake_vx = player.velocity.x
+	var lake_facing = player.facing
+	Input.action_release("left")
+	check(lake_vx == 0.0 and lake_facing == 1.0 and player.position.x == Sanctuary.LAKE_EDGE_X, "na margem do lago, 'esquerda' não move nem vira o druida")
+
 	# --- saída leva direto à primeira fase --------------------------------------
 	player.position = Vector2(Sanctuary.EXIT_X, 590)
 	await frames(3)

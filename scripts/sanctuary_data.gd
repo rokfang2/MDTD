@@ -14,8 +14,8 @@ extends RefCounted
 ## Cor das folhas (tint): 0 = verde original, 1 = laranja, 2 = roxo — só
 ## algumas plantas variam, para ter mais variedade no santuário.
 
-const SPAWN = Vector2(640, 590)
-const LOTUS_POS = Vector2(640, 590)
+const SPAWN = Vector2(690, 590)
+const LOTUS_POS = Vector2(690, 590)
 const EXIT_X = 1220.0
 const GROUND = Rect2(-50, 590, 1380, 200)
 const BACKDROP = "res://assets/textures/santuario_pixel.png"
@@ -33,6 +33,6 @@ const LAKE_LINE = "Águas tão puras quanto a alma que ecoa na floresta."
 const NPCS = [
 	{"art": 1, "x": 450.0, "flip": false, "variant": 0, "tint": 0, "line": "Quando sair daqui, siga para a direita. A luz lembra o caminho."},
 	{"art": 2, "x": 540.0, "flip": false, "variant": 1, "tint": 1, "line": "A luz não nos deixou. Ela só estava esperando você nascer."},
-	{"art": 3, "x": 740.0, "flip": true, "variant": 0, "tint": 2, "line": "Oramos tanto que a lótus abriu os olhos."},
-	{"art": 4, "x": 830.0, "flip": true, "variant": 1, "tint": 0, "line": "Leve uma pétala. É pouco, mas é tudo o que nos resta."},
+	{"art": 3, "x": 845.0, "flip": true, "variant": 0, "tint": 2, "line": "Oramos tanto que a lótus abriu os olhos."},
+	{"art": 4, "x": 930.0, "flip": true, "variant": 1, "tint": 0, "line": "Leve uma pétala. É pouco, mas é tudo o que nos resta."},
 ]
