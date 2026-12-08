@@ -96,8 +96,9 @@ func _check_delirium() -> void:
 	var scales: Array[float] = []
 	for i in range(300):
 		await frames(1)
-		scales.append(world.player.sprite.scale.x / PixelArt.SCALE)
-	check(scales.max() > 1.15 and scales.min() < 0.85, "delírio: o desenho do druida cresce e encolhe")
+		scales.append(world.player.sprite.scale.x)
+	# Mede a variação (vale para o desenho antigo, escala 4, e o pixel art novo, já ampliado).
+	check(scales.max() / scales.min() > 1.35 and world.player.visual_scale != 1.0, "delírio: o desenho do druida cresce e encolhe")
 	var shape: CollisionShape2D = null
 	for child in world.player.get_children():
 		if child is CollisionShape2D:
@@ -105,7 +106,8 @@ func _check_delirium() -> void:
 	check(shape != null and is_equal_approx((shape.shape as CapsuleShape2D).height, 76.0), "o corpo (colisão) não muda de tamanho")
 	game.start_room("borda", Vector2(1200, 506), -1.0)
 	await frames(3)
-	check(is_equal_approx(game.world.player.sprite.scale.x, PixelArt.SCALE), "fora das salas do delírio o desenho volta ao normal")
+	var p = game.world.player
+	check(is_equal_approx(p.visual_scale, 1.0) and (is_equal_approx(p.sprite.scale.x, 1.0) or is_equal_approx(p.sprite.scale.x, PixelArt.SCALE)), "fora das salas do delírio o desenho volta ao normal")
 
 func _check_echo() -> void:
 	game.start_room("ecos", Vector2(80, 506))

@@ -148,7 +148,7 @@ func _physics_process(dt: float) -> void:
 	delirium = 1.0
 	if delirium_active():
 		delirium = 1.0 + 0.32 * sin(clock * 1.25) + 0.12 * sin(clock * 3.1)
-	player.sprite.scale = Vector2.ONE * PixelArt.SCALE * delirium
+	player.visual_scale = delirium   # o player aplica sobre o tamanho do desenho em uso (pixel art ou antigo)
 	if mode == "arena":
 		_tick_sinestesia(dt)
 

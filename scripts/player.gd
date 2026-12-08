@@ -44,6 +44,7 @@ var crouching = false
 var dropping = 0.0
 var hp = 5
 var facing = 1.0
+var visual_scale = 1.0   # só o desenho (ex.: delírio da parte 5); colisão e golpe não mudam
 var min_x = -INF   # parede da cena (ex.: margem do lago): encostado nela, "esquerda" não faz nada
 var invulnerable = 0.0
 var dash_time = 0.0
@@ -465,14 +466,14 @@ func _apply_hd_sprite() -> void:
 	if frames.is_empty():
 		sprite.centered = true
 		sprite.offset = Vector2.ZERO
-		sprite.scale = Vector2.ONE * PixelArt.SCALE
+		sprite.scale = Vector2.ONE * PixelArt.SCALE * visual_scale
 		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		return
 	var texture: Texture2D = frames[clampi(index, 0, frames.size() - 1)]
 	var pivot: Vector2 = PIXEL_PIVOTS[set_name]
 	sprite.texture = texture
 	sprite.centered = false
-	sprite.scale = Vector2.ONE
+	sprite.scale = Vector2.ONE * visual_scale   # quadros já ampliados; o offset escala junto, os pés ficam no lugar
 	sprite.position = Vector2.ZERO
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	# Espelhado, o pé fica do outro lado do quadro.
