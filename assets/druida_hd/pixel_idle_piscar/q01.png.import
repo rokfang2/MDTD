@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c2t2d380d0jqf"
-path="res://.godot/imported/q06.png-e5e3292c9ee7866141a9e75d2a361ba7.ctex"
+uid="uid://bbq0qxt210qye"
+path="res://.godot/imported/q01.png-e55d2f3fa9b6ac140228d9b37d5bad94.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/druida_hd/pixel_freada/q06.png"
-dest_files=["res://.godot/imported/q06.png-e5e3292c9ee7866141a9e75d2a361ba7.ctex"]
+source_file="res://assets/druida_hd/pixel_idle_piscar/q01.png"
+dest_files=["res://.godot/imported/q01.png-e55d2f3fa9b6ac140228d9b37d5bad94.ctex"]
 
 [params]
 

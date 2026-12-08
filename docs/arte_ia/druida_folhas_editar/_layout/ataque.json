@@ -1,0 +1,48 @@
+{
+ "celula": [
+  55,
+  58
+ ],
+ "quadros": [
+  {
+   "pasta": "pixel_ataque",
+   "arquivo": "q01.png",
+   "x": 0,
+   "y": 0,
+   "w": 55,
+   "h": 58
+  },
+  {
+   "pasta": "pixel_ataque",
+   "arquivo": "q02.png",
+   "x": 55,
+   "y": 0,
+   "w": 55,
+   "h": 58
+  },
+  {
+   "pasta": "pixel_ataque",
+   "arquivo": "q03.png",
+   "x": 110,
+   "y": 0,
+   "w": 55,
+   "h": 58
+  },
+  {
+   "pasta": "pixel_ataque",
+   "arquivo": "q04.png",
+   "x": 165,
+   "y": 0,
+   "w": 55,
+   "h": 58
+  },
+  {
+   "pasta": "pixel_ataque",
+   "arquivo": "q05.png",
+   "x": 220,
+   "y": 0,
+   "w": 55,
+   "h": 58
+  }
+ ]
+}

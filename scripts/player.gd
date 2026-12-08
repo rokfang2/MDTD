@@ -63,6 +63,7 @@ var run_frames: Array[Texture2D] = []
 var idle_frame: Texture2D
 var jump_frame: Texture2D
 var sprite: Sprite2D
+var slash_fx: Sprite2D
 var ghosts: Array = []
 
 func _ready() -> void:
@@ -94,6 +95,12 @@ func _ready() -> void:
 	sprite.scale = Vector2.ONE * PixelArt.SCALE
 	sprite.position.y = PixelArt.offset_y(sprite.texture)
 	add_child(sprite)
+	slash_fx = Sprite2D.new()
+	slash_fx.centered = false
+	slash_fx.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	slash_fx.z_index = 1
+	slash_fx.visible = false
+	add_child(slash_fx)
 	floor_snap_length = 7.0
 	floor_stop_on_slope = true
 
@@ -360,11 +367,18 @@ const HD_STOP_STEP = 0.015
 # Teste: animações em pixel tiradas do vídeo do druida (12 quadros/s, ampliadas 3x).
 # Pivô em pixels da tela, já ampliado: no chão, os pés; no ar, o capuz mais a
 # altura do corpo. Todos alinhados ao druida parado (pixel_parado).
-const PIXEL_PIVOTS = {"pixel_parado": Vector2(63, 178.5), "pixel_idle": Vector2(69, 187.5), "pixel_dash": Vector2(111, 181.5),
+const PIXEL_PIVOTS = {"pixel_parado": Vector2(63, 178.5), "pixel_idle": Vector2(84, 187.5), "pixel_idle_piscar": Vector2(84, 187.5), "pixel_dash": Vector2(111, 181.5),
 	"pixel_agachar": Vector2(93, 181.5), "pixel_subida": Vector2(75, 178.5), "pixel_queda": Vector2(105, 178.5),
 	"pixel_pouso": Vector2(105, 181.5), "pixel_arranque": Vector2(102, 184.5), "pixel_corrida": Vector2(117, 181.5),
-	"pixel_freada": Vector2(114, 181.5), "pixel_ataque": Vector2(69, 184.5)}
-const PIXEL_FPS = 12.0          # idle, subida e queda
+	"pixel_freada": Vector2(114, 181.5), "pixel_ataque": Vector2(87, 187.5)}
+# Teste: efeito do corte (meia-lua dourada) desenhado por cima do druida, à frente, dentro do alcance do golpe.
+const SLASH_FX_OFFSET = Vector2(43, -150)
+const SLASH_FX_STEP = 0.045
+const PIXEL_FPS = 12.0          # subida e queda
+const PIXEL_IDLE_FPS = 5.0      # idle (respiração mais lenta)
+# Piscada do idle: quadro em pixel_idle_piscar, mostrado por PIXEL_IDLE_BLINK_TIME a cada ~PIXEL_IDLE_BLINK_EVERY segundos parado.
+const PIXEL_IDLE_BLINK_EVERY = 20.0
+const PIXEL_IDLE_BLINK_TIME = 0.15
 const PIXEL_FAST_FPS = 20.0     # arranque, freada, pouso e agachar: curtos para não atrasar o controle
 const PIXEL_DASH_FRAMES = 16    # só o impulso e o deslize do dash; o resto do vídeo é a volta a ficar de pé
 var px_previous_state = "idle"
@@ -372,6 +386,7 @@ var px_start_time = -1.0
 var px_brake_time = -1.0
 var px_land_time = -1.0
 var px_idle_time = 0.0
+var px_blink_at = 0.0  # px_idle_time da última piscada do idle
 var px_run_offset = 0.0
 static var hd_sets: Dictionary = {}
 var hd_attack = "ataque_parado"
@@ -439,22 +454,23 @@ func _apply_hd_sprite() -> void:
 		var progress = clampf(1.0 - attack_time / ATTACK_DURATION, 0.0, 0.999)
 		index = int(progress * frames.size())
 	if PIXEL_DRUID and motion_state == "attack" and not hd_frames("pixel_ataque").is_empty():
-		# Ataque com o bastão de cipó (5 poses). O dano continua no fim da
-		# preparação: 1-2 na preparação, 3-4 na janela ativa, 5 na recuperação.
+		# Teste: golpe rápido (3 poses) + efeito do corte por cima.
+		# 1 na preparação, 2 na janela ativa, 3 na recuperação. O dano não mudou.
 		set_name = "pixel_ataque"
 		frames = hd_frames(set_name)
 		if attack_pending:
-			index = mini(1, int((ATTACK_DURATION - attack_time) / ATTACK_WINDUP_DURATION * 2))
+			index = 0
 		elif attack_time > ATTACK_RECOVERY:
-			index = 2 if ATTACK_DURATION - ATTACK_WINDUP_DURATION - attack_time < 0.03 else 3
+			index = mini(1, frames.size() - 1)
 		else:
-			index = 4
+			index = mini(2, frames.size() - 1)
 	elif PIXEL_DRUID and motion_state not in ["attack", "pray", "hurt"]:
 		# Oração e dano ainda não têm versão do vídeo: mantêm as poses próprias.
 		var pick = _pixel_video_frame()
 		set_name = pick[0]
 		frames = hd_frames(set_name)
 		index = clampi(pick[1], 0, maxi(0, frames.size() - 1))
+	_update_slash_fx()
 	if set_name == "" or frames.is_empty():
 		sprite.centered = true
 		sprite.offset = Vector2.ZERO
@@ -474,6 +490,22 @@ func _apply_hd_sprite() -> void:
 	# Espelhado, o pé fica do outro lado do quadro.
 	var pivot_x = texture.get_width() - pivot.x if sprite.flip_h else pivot.x
 	sprite.offset = Vector2(-pivot_x, -pivot.y)
+
+func _update_slash_fx() -> void:
+	var fx_frames = hd_frames("pixel_corte")
+	if not PIXEL_DRUID or motion_state != "attack" or attack_pending or fx_frames.is_empty():
+		slash_fx.visible = false
+		return
+	var since_hit = ATTACK_DURATION - ATTACK_WINDUP_DURATION - attack_time
+	var i = int(maxf(0.0, since_hit) / SLASH_FX_STEP)
+	if i >= fx_frames.size():
+		slash_fx.visible = false
+		return
+	var tex: Texture2D = fx_frames[i]
+	slash_fx.texture = tex
+	slash_fx.visible = true
+	slash_fx.flip_h = attack_facing < 0
+	slash_fx.position = Vector2(SLASH_FX_OFFSET.x if attack_facing > 0 else -SLASH_FX_OFFSET.x - tex.get_width(), SLASH_FX_OFFSET.y)
 
 func _pixel_video_frame() -> Array:
 	# Escolhe [conjunto, quadro] das animações do vídeo para o estado atual.
@@ -521,7 +553,16 @@ func _pixel_video_frame() -> Array:
 	var idle_count = hd_frames("pixel_idle").size()
 	if idle_count == 0:
 		return ["pixel_parado", 0]
-	return ["pixel_idle", int(px_idle_time * PIXEL_FPS) % idle_count]
+	var idle_index = int(px_idle_time * PIXEL_IDLE_FPS) % idle_count
+	if not hd_frames("pixel_idle_piscar").is_empty():
+		# A piscada é o quadro 1 de olhos fechados: só entra quando o loop está no quadro 1 ou no último (iguais a ela).
+		if px_idle_time < px_blink_at:
+			px_blink_at = 0.0
+		if px_idle_time - px_blink_at >= PIXEL_IDLE_BLINK_EVERY and (idle_index == 0 or idle_index == idle_count - 1):
+			px_blink_at = px_idle_time
+		if px_blink_at > 0.0 and px_idle_time - px_blink_at < PIXEL_IDLE_BLINK_TIME:
+			return ["pixel_idle_piscar", 0]
+	return ["pixel_idle", idle_index]
 
 func _update_hd_transition() -> void:
 	var dt = get_physics_process_delta_time()
