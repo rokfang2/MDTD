@@ -358,11 +358,48 @@ func set_sensory(is_inverted: bool, is_numb: bool) -> void:
 	inverted = is_inverted
 	numb = is_numb
 
+# Fase atual (configure_level). A fase 1 usa Level e Cues.REGION_AUDIO; outras fases trocam os dois.
+var level_data = Level
+var region_audio: Array = Cues.REGION_AUDIO
+# Sala atual da fase 1: quando >= 0, a zona sonora vem da região da sala,
+# não da posição global em x (o mapa de salas não tem x global).
+var room_region = -1
+
+func configure_level(level_script, profiles: Array) -> void:
+	level_data = level_script
+	region_audio = profiles
+	room_region = -1
+
+## Zona sonora na fase atual. Para a fase 1 equivale a zone_at.
+func zone_for(pos: Vector2) -> Dictionary:
+	if level_data == Level:
+		if room_region >= 0:
+			return zone_at_index(room_region, pos)
+		return zone_at(pos)
+	var index = 0
+	if room_region >= 0:
+		# Fases em salas (parte 4+): a região vem da sala, não do x local.
+		index = room_region
+	else:
+		for i in range(level_data.REGIONS.size()):
+			if pos.x >= float(level_data.REGIONS[i]["start"]):
+				index = i
+	var base: Dictionary = region_audio[mini(index, region_audio.size() - 1)]
+	var zone = {"music": base["music"], "ambience": base["ambience"], "surface": base["surface"], "space": base["space"], "region": index}
+	# Pisos baixos de uma fase (ex.: poço do moinho) podem trocar superfície e eco.
+	if base.has("low_y") and pos.y >= float(base["low_y"]):
+		zone["surface"] = str(base.get("low_surface", zone["surface"]))
+		zone["space"] = str(base.get("low_space", zone["space"]))
+	return zone
+
 static func zone_at(pos: Vector2) -> Dictionary:
 	var index = 0
 	for i in range(Level.REGIONS.size()):
 		if pos.x >= float(Level.REGIONS[i]["start"]):
 			index = i
+	return zone_at_index(index, pos)
+
+static func zone_at_index(index: int, pos: Vector2) -> Dictionary:
 	var base: Dictionary = Cues.REGION_AUDIO[index]
 	var zone = {"music": base["music"], "ambience": base["ambience"], "surface": base["surface"], "space": base["space"], "region": index}
 	if index == 3 and pos.y < 400.0:
@@ -377,7 +414,7 @@ static func zone_at(pos: Vector2) -> Dictionary:
 	return zone
 
 func update_position(pos: Vector2, on_branch: bool) -> void:
-	var zone = zone_at(pos)
+	var zone = zone_for(pos)
 	surface = "madeira" if on_branch else str(zone["surface"])
 	space_name = str(zone["space"])
 	var music_name = str(zone["music"])
@@ -426,16 +463,16 @@ func enter_trail() -> void:
 	_reset_combat()
 	_force_zone = true
 
-func enter_arena() -> void:
+func enter_arena(config: Dictionary = {}) -> void:
 	set_focus("")
 	stop_speech()
 	stop_prayer()
 	_reset_combat()
-	space_name = "ninho"
+	space_name = str(config.get("space", "ninho"))
 	surface = "terra"
-	set_music("cordyceps", 1.2)
-	set_ambience("ninho", 1.5)
-	play("cordyceps_rugido")
+	set_music(str(config.get("music", "cordyceps")), 1.2)
+	set_ambience(str(config.get("ambience", "ninho")), 1.5)
+	play(str(config.get("roar", "cordyceps_rugido")))
 
 func on_player_death() -> void:
 	stop_prayer()

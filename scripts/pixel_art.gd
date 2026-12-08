@@ -174,6 +174,75 @@ static func insect(flying: bool = false, frame: int = 0, spitter: bool = false) 
 static func prayer(frame: int = 0) -> Texture2D:
 	return motion("pray",frame)
 
+# Plantas do santuário: invocadoras-planta inspiradas na referência do
+# usuário (Sadida, Wakfu) — cabelo/folhagem verde, roupa de folhas, pele
+# marrom — mas com desenho próprio, ajoelhadas em oração. Dois modelos:
+# 0 = a de cabelo comprido com flor branca; 1 = o robusto de juba de folhas.
+const NPC_FILES = ["res://assets/textures/npc_planta_fem.png", "res://assets/textures/npc_planta_masc.png"]
+
+static func plant_npc(variant: int, tint: int = 0) -> Texture2D:
+	variant = posmod(variant, NPC_FILES.size())
+	tint = posmod(tint, 3)
+	var key = "plant_npc_%d_%d" % [variant, tint]
+	if cache.has(key):
+		return cache[key]
+	var loaded = load(NPC_FILES[variant]) as Texture2D
+	if loaded == null:
+		# Arquivo ainda não importado (ex.: PNG fora do projeto): usa a
+		# oração do druida no lugar e avisa, em vez de quebrar o jogo.
+		push_error("plant_npc: imagem ausente: " + NPC_FILES[variant])
+		return prayer(0)
+	var pixels = loaded.get_image()
+	_clean_alpha(pixels)
+	_tint_leaves(pixels, tint)
+	pixels = _outline(pixels)
+	return _remember(key, pixels)
+
+# Variedade de folhas no santuário, como na história: 0 = verde original,
+# 1 = folhas alaranjadas, 2 = folhas roxas. Só os pixels verdes e saturados
+# mudam de matiz; pele marrom, flor branca e contorno preto ficam iguais.
+# O laranja é contido (âmbar dourado, saturação limitada) para ficar perto
+# das cores reais de folhas de outono, sem virar marrom.
+static func _tint_leaves(pixels: Image, tint: int) -> void:
+	if tint == 0:
+		return
+	var target_hue = 0.11 if tint == 1 else 0.78
+	for y in range(pixels.get_height()):
+		for x in range(pixels.get_width()):
+			var c = pixels.get_pixel(x, y)
+			if c.a < 0.5:
+				continue
+			if c.g > c.r and c.g > c.b and c.s > 0.3:
+				var sat = c.s
+				var val = c.v
+				if tint == 1:
+					sat = minf(sat, 0.65)
+					val = minf(val * 1.15, 1.0)
+				pixels.set_pixel(x, y, Color.from_hsv(target_hue, sat, val, c.a))
+
+# Contorno de 1 px nativo ao redor da silhueta, como o do druida e dos
+# inimigos: a imagem ganha 1 px de margem em cada lado e os pixels
+# transparentes vizinhos ao corpo viram preto. A quantização da paleta
+# transforma o preto em 100f29, o "preto" do jogo.
+static func _outline(pixels: Image) -> Image:
+	var w = pixels.get_width()
+	var h = pixels.get_height()
+	var expanded = Image.create(w + 2, h + 2, false, Image.FORMAT_RGBA8)
+	expanded.blit_rect(pixels, Rect2i(0, 0, w, h), Vector2i(1, 1))
+	var edge: Array[Vector2i] = []
+	for y in range(expanded.get_height()):
+		for x in range(expanded.get_width()):
+			if expanded.get_pixel(x, y).a >= 0.5:
+				continue
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var n = Vector2i(x, y) + d
+				if n.x >= 0 and n.x < expanded.get_width() and n.y >= 0 and n.y < expanded.get_height() and expanded.get_pixel(n.x, n.y).a >= 0.5:
+					edge.append(Vector2i(x, y))
+					break
+	for p in edge:
+		expanded.set_pixel(p.x, p.y, Color.BLACK)
+	return expanded
+
 static func _remember(key, pixels: Image, hero: bool = false) -> Texture2D:
 	if hero:
 		_simplify_hero(pixels)

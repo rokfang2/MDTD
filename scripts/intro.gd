@@ -9,11 +9,12 @@ signal finished
 
 const FONT_PATH = "res://assets/fonts/press_start_2p.ttf"
 const SLIDES = [
-	{"image": "res://assets/intro/intro_1_equilibrio.png", "text": "Há muito tempo, a luz e a terra viviam em equilíbrio, guardadas pelas Flores Sagradas."},
-	{"image": "res://assets/intro/intro_2_ruptura.png", "text": "Mas das raízes mais profundas, uma praga fúngica despertou."},
-	{"image": "res://assets/intro/intro_3_corrupcao.png", "text": "Os fungos devoraram a floresta, corrompendo os sentidos e selando o poder das guardiãs."},
-	{"image": "res://assets/intro/intro_4_refugio.png", "text": "Ainda assim, na escuridão, um único ponto de luz dourada resistiu como refúgio."},
-	{"image": "res://assets/intro/intro_5_esperanca.png", "text": "Diante dele, os que restaram se reuniram em reverência, vendo no Lótus a última esperança."},
+	{"image": "res://assets/intro/intro_1_equilibrio.png", "text": "Há muito tempo, as plantas viviam na superfície e a Rede, o micélio, vivia em silêncio sob o solo."},
+	{"image": "res://assets/intro/intro_2_ruptura.png", "text": "Mas das profundezas, uma praga fúngica despertou e começou a devorar a floresta."},
+	{"image": "res://assets/intro/intro_3_corrupcao.png", "text": "A praga se espalhou pela floresta, corrompendo os sentidos e devorando tudo o que encontrava."},
+	{"image": "res://assets/intro/intro_4_refugio.png", "text": "Na escuridão, um único ponto de luz dourada resistiu: um lótus, onde a fé ainda não tinha morrido."},
+	{"image": "res://assets/intro/intro_5_esperanca.png", "text": "Os que restaram se reuniram em prece, pedindo à planta ancestral um guerreiro para vingá-los."},
+	{"image": "res://assets/intro/Ritual Dourado na Floresta Pixelada.png", "text": "Das preces, ele nasceu. Do lótus, o druida ergueu-se, com uma só pétala e uma só promessa: vingança."},
 ]
 const CHARS_PER_SECOND = 28.0
 const PAUSES = {",": 0.2, ".": 0.4, ";": 0.3, "!": 0.4, "?": 0.4}
@@ -137,7 +138,10 @@ func _show_slide(i: int) -> void:
 	label.visible_characters = 0
 	box.visible = false
 	arrow.visible = false
-	picture.texture = load(SLIDES[i].image)
+	var slide_tex = load(SLIDES[i].image) as Texture2D
+	if slide_tex == null:
+		push_error("intro: imagem ausente: " + SLIDES[i].image)
+	picture.texture = slide_tex
 	picture.scale = Vector2.ONE
 	if zoom_tween:
 		zoom_tween.kill()

@@ -6,7 +6,8 @@ var player
 var checks = 0
 var failures = 0
 var completed = 0
-const LOTUS = Vector2(1490,506)
+# Primeiro lótus: ponte (700,450).
+const LOTUS = Vector2(700,450)
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -65,7 +66,7 @@ func prayer_case(offset: float) -> void:
 	await frames(20)
 	check(not world.praying and completed == before+1 and player.hp == 5 and player.position.is_equal_approx(at), "oração termina com cura sem reposicionar no lado%s" % offset)
 	var save = JSON.parse_string(FileAccess.get_file_as_string("user://progress.json"))
-	check(world.checkpoint == LOTUS and game.checkpoint == LOTUS and save.get("checkpoint",[]) == [LOTUS.x,LOTUS.y], "checkpoint e save usam o lótus e não a posição local no lado%s" % offset)
+	check(world.checkpoint == LOTUS and game.checkpoint == LOTUS and game.checkpoint_room == "ponte" and save.get("checkpoint",[]) == [LOTUS.x,LOTUS.y] and save.get("room","") == "ponte", "checkpoint e save usam o lótus da ponte e não a posição local no lado%s" % offset)
 
 func _run() -> void:
 	var user_dir = OS.get_user_data_dir()
@@ -80,7 +81,6 @@ func _run() -> void:
 	world = game.world
 	player = world.player
 	world.enemies.clear() # Isolar input/progresso de dano de IA não relacionado.
-	world.checkpoint_activated.connect(func(_at): completed += 1)
 	await reset(Vector2(300,490))
 	Input.action_press("right")
 	await frames(12)
@@ -105,7 +105,7 @@ func _run() -> void:
 	Input.action_press("down")
 	await frames(1)
 	check(player.dash_time == 0 and player.position.is_equal_approx(at), "agachar no chão também interrompe dash sem deslocamento extra")
-	await reset(Vector2(500,414))
+	await reset(Vector2(360,414))
 	Input.action_press("down")
 	await frames(1)
 	Input.action_press("jump")
@@ -119,6 +119,13 @@ func _run() -> void:
 	player.take_damage(1,at+Vector2(60,0))
 	await frames(2)
 	check(player.hurt_lock>0 and player.velocity.x<0 and player.position.x<at.x-5, "agachar não bloqueia recuo por dano")
+	# Oração no primeiro lótus, que fica na ponte.
+	game.start_room("ponte", LOTUS, 1.0)
+	world = game.world
+	player = world.player
+	world.enemies.clear()
+	world.checkpoint_activated.connect(func(_at): completed += 1)
+	await frames(8)
 	await prayer_case(-40)
 	await prayer_case(40)
 	for direction in [-1.0,1.0]:

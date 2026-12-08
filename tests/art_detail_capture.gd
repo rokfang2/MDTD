@@ -28,27 +28,35 @@ func _run() -> void:
 	await process_frame
 	game.new_game()
 	await frames(2)
+	# O novo jogo nasce no santuário; a saída dele leva direto à trilha.
+	game.world.player.position = Vector2(1220, 590)
+	await frames(2)
+	Input.action_press("interact")
+	await frames(2)
+	Input.action_release("interact")
+	await frames(4)
 	game.hud.visible = false
 	game.ui.visible = false
 	root.content_scale_size = Vector2i(640,360)
 	root.size = Vector2i(640,360)
+	game.start_room("galerias", Vector2(1700, 578), 1.0)
 	var world = game.world
 	# Camera fixa; física dos atores e animação continuam rodando.
 	world.set_physics_process(false)
-	world.camera.position = Vector2(1870,430)
+	world.camera.position = Vector2(1775, 500)
 	world.camera.offset = Vector2.ZERO
 	for enemy in world.enemies:
 		enemy.hp = 0
 	var ant = world.enemies[2]
 	ant.hp = 24
-	ant.x = 2080.0
-	ant.y = 506.0
-	ant.home = 2080.0
-	ant.base_y = 506.0
+	ant.x = 1850.0
+	ant.y = 578.0
+	ant.home = 1850.0
+	ant.base_y = 578.0
 	ant.direction = -1.0
 	ant.state = "patrol"
 	ant.timer = 10.0
-	world.player.restore(Vector2(1680,506))
+	world.player.restore(Vector2(1700, 578))
 	world.player.invulnerable = 0
 	Input.action_press("right")
 	for i in range(4):
@@ -59,15 +67,17 @@ func _run() -> void:
 		await snap("walk_%d" % i)
 	Input.action_release("right")
 	ant.hp = 0
-	var fly = world.enemies[9]
+	var fly = world.enemies[0]
 	fly.hp = 24
-	fly.x = 2090.0
-	fly.y = 450.0
-	fly.home = 2090.0
-	fly.base_y = 450.0
+	fly.x = 1000.0
+	fly.y = 278.0
+	fly.home = 1000.0
+	fly.base_y = 278.0
 	fly.state = "patrol"
 	fly.timer = 10.0
-	world.player.restore(Vector2(1700,506))
+	world.player.restore(Vector2(600, 278))
+	world.player.invulnerable = 0
+	world.camera.position = Vector2(800, 220)
 	world.player.invulnerable = 0
 	for i in range(4):
 		for j in range(6):

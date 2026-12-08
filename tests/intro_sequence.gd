@@ -31,8 +31,8 @@ func wait_for(predicate: Callable, max_frames: int) -> bool:
 
 func _run() -> void:
 	# --- conteúdo -------------------------------------------------------------
-	check(Intro.SLIDES.size() == 5, "a introdução tem os 5 quadros do roteiro")
-	var starts = ["Há muito tempo", "Mas das raízes", "Os fungos devoraram", "Ainda assim", "Diante dele"]
+	check(Intro.SLIDES.size() == 6, "a introdução tem os 6 quadros do roteiro")
+	var starts = ["Há muito tempo", "Mas das profundezas", "A praga se espalhou", "Na escuridão", "Os que restaram", "Das preces"]
 	var order_ok = true
 	var images_ok = true
 	var seen = {}
@@ -43,11 +43,13 @@ func _run() -> void:
 			images_ok = false
 		else:
 			var image = (load(Intro.SLIDES[i].image) as Texture2D).get_image()
-			if image.get_size() != Vector2i(1280, 720):
+			# O quadro é exibido num TextureRect 1280x720 com STRETCH_SCALE,
+			# então a imagem só precisa cobrir a tela (a do ritual é 1672x941).
+			if image.get_size().x < 1280 or image.get_size().y < 720:
 				images_ok = false
 			seen[image.get_pixel(640, 360).to_html() + image.get_pixel(200, 600).to_html()] = true
 	check(order_ok, "os textos seguem a ordem do roteiro")
-	check(images_ok and seen.size() == 5, "as 5 imagens existem em 1280x720 e são diferentes entre si")
+	check(images_ok and seen.size() == 6, "as 6 imagens existem, cobrem a tela e são diferentes entre si")
 
 	# --- Start abre a introdução ------------------------------------------
 	game = load("res://scenes/main.tscn").instantiate()
@@ -128,6 +130,7 @@ func _run() -> void:
 	game.continue_game()
 	await frames(2)
 	check(game.state == "playing" and game.intro == null, "Continuar vai direto ao jogo, sem introdução")
+	check(game.checkpoint == Vector2(700, 450) and game.room_id == "ponte", "save do mapa linear antigo encaixa na lótus da ponte")
 
 	game.persist_progress = false
 	game.queue_free()

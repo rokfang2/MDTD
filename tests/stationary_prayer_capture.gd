@@ -6,7 +6,7 @@ var world
 var player
 var directory = "res://docs/review/stationary_prayer/captures"
 var trace: FileAccess
-var camera_at = Vector2(1490,420)
+var camera_at = Vector2(700, 364)
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -44,6 +44,7 @@ func _run() -> void:
 	game.ambience.stop()
 	game.ambience.stream = null
 	game.start_world("trail")
+	game.start_room("ponte", Vector2(700, 450), 1.0)
 	world = game.world
 	# Captura visual acelerada não inicia playback WAV no driver Dummy.
 	world.sound.disconnect(game.play_sound)
@@ -61,7 +62,7 @@ func _run() -> void:
 	# do lótus usa a tecla E e o processamento normal do mundo/jogador.
 	for side in ["left","right"]:
 		world._cancel_prayer()
-		player.restore(Vector2(1435 if side == "left" else 1545,506))
+		player.restore(Vector2(655 if side == "left" else 745, 450))
 		player.invulnerable = 0
 		player.facing = -1 if side == "left" else 1
 		await frames(8)
@@ -74,12 +75,12 @@ func _run() -> void:
 		await snap(side+"_praying")
 		await frames(75)
 		await snap(side+"_complete")
-	player.restore(Vector2(1700,506))
+	player.restore(Vector2(950, 506))
 	player.invulnerable = 0
 	await frames(8)
 	Input.action_press("right")
 	await frames(18)
-	camera_at = Vector2(player.position.x,420)
+	camera_at = Vector2(player.position.x, 364)
 	await snap("crouch_before")
 	Input.action_press("down")
 	await frames(1)
@@ -96,7 +97,7 @@ func _run() -> void:
 		var phase = player.run_frames.find(player.sprite.texture)
 		if phase >= 0 and not seen.has(phase):
 			seen[phase] = true
-			camera_at = Vector2(player.position.x,420)
+			camera_at = Vector2(player.position.x, 364)
 			await snap("run_%02d" % phase)
 		if seen.size() == 12:
 			break

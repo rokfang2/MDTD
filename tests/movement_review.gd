@@ -150,7 +150,7 @@ func _run() -> void:
 	world.mode = "trail"
 	root.add_child(world)
 	player = world.player
-	await reset(Vector2(1025, 444))
+	await reset(Vector2(900, 444))
 	Input.action_press("right")
 	var left_edge = false
 	for i in range(15):

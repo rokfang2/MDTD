@@ -1,10 +1,12 @@
 extends Node2D
 
-const Level = preload("res://scripts/level_data.gd")
+var Level = preload("res://scripts/level_data.gd")
 const Atlas = preload("res://scripts/style_atlas.gd")
 const EnvironmentArt = preload("res://scripts/style_environment.gd")
 var mode = "trail"
+var room: Dictionary = {}
 var root_art: Texture2D
+var stone_art: Texture2D
 var branch_art: Texture2D
 var branch_variants: Dictionary = {}
 var branch_sources: Array[Image] = []
@@ -22,26 +24,60 @@ func _ready() -> void:
 	for region in [Rect2i(74,134,444,157), Rect2i(74,343,856,154), Rect2i(74,559,1084,125), Rect2i(34,755,1387,117)]:
 		branch_sources.append(platforms.get_region(region))
 	branch_art = _branch_texture(400)
+	# Salas de ruínas usam plataforma de pedra em vez de galho de raiz.
+	# O PNG ainda pode não estar no projeto (o usuário sobe depois do push):
+	# sem ele, o desenho volta para a raiz sem quebrar o jogo.
+	if mode == "trail" and not room.is_empty() and String(room.get("platform_style", "root")) == "stone":
+		var stone_tex = load("res://assets/textures/platform_stone.png") as Texture2D
+		if stone_tex == null:
+			push_error("sala: plataforma de pedra ausente: res://assets/textures/platform_stone.png — usando raiz")
+		else:
+			var stone_pixels = stone_tex.get_image()
+			stone_pixels.resize(128,16,Image.INTERPOLATE_NEAREST)
+			Atlas.simplify(stone_pixels)
+			stone_art = ImageTexture.create_from_image(stone_pixels)
 	var soil = preload("res://scripts/soil_layer.gd").new()
 	soil.mode = mode
+	soil.Level = Level
+	soil.room = room
 	soil.z_index = -1
 	add_child(soil)
-	var background = Sprite2D.new()
-	background.texture = EnvironmentArt.background_world()
-	background.centered = false
-	background.scale = Vector2.ONE*4
-	background.region_enabled = true
-	background.region_rect = Rect2(0,0,(Level.WIDTH if mode == "trail" else 1280)/4.0,240)
-	background.texture_repeat = CanvasItem.TEXTURE_REPEAT_MIRROR
-	background.z_index = -2
-	add_child(background)
+	# No santuário o fundo é a imagem própria (ver world.gd): não desenha
+	# o fundo da trilha por cima dela, só o chão e o solo.
+	if mode != "sanctuary":
+		var room_width = float(room["width"]) if mode == "trail" and not room.is_empty() else 1280.0
+		var room_bg: Texture2D = null
+		if mode == "trail" and not room.is_empty() and String(room.get("bg", "")) != "":
+			room_bg = load(String(room["bg"])) as Texture2D
+			if room_bg == null:
+				push_error("sala: fundo ausente: " + String(room["bg"]) + " — usando fundo gerado")
+		if room_bg != null:
+			# O fundo da sala cobre a tela inteira, centrado na sala.
+			var backdrop = Sprite2D.new()
+			backdrop.texture = room_bg
+			var fit = maxf(room_width / room_bg.get_width(), 720.0 / room_bg.get_height())
+			backdrop.scale = Vector2.ONE * fit
+			backdrop.position = Vector2(room_width * 0.5, 360)
+			backdrop.z_index = -2
+			backdrop.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			add_child(backdrop)
+		else:
+			var background = Sprite2D.new()
+			background.texture = EnvironmentArt.background_world()
+			background.centered = false
+			background.scale = Vector2.ONE*4
+			background.region_enabled = true
+			background.region_rect = Rect2(0,0,room_width/4.0,240)
+			background.texture_repeat = CanvasItem.TEXTURE_REPEAT_MIRROR
+			background.z_index = -2
+			add_child(background)
 
 func _draw() -> void:
 	if root_art == null:
 		return
 	var ground: Array[Rect2] = []
-	if mode == "trail":
-		ground = Level.ground()
+	if mode == "trail" and not room.is_empty():
+		ground.assign(room["ground"])
 	else:
 		ground.append(Rect2(-50,590,1380,260))
 	var joined: Array[Rect2] = []
@@ -53,6 +89,11 @@ func _draw() -> void:
 			joined.append(rect)
 	for rect in joined:
 		_draw_root(rect,16)
+	# Teto com boca de poço (fungo/nicho): desenha como solo, sem o
+	# preenchimento de solo profundo — só a faixa rochosa do teto.
+	if mode == "trail" and not room.is_empty():
+		for rect in room.get("ceiling", []):
+			_draw_root(rect,16)
 	if mode == "trail":
 		for rect in _joined_branches():
 			_draw_branch(rect)
@@ -61,7 +102,9 @@ func _joined_branches() -> Array[Rect2]:
 	# Drawing only: Level remains the sole owner of collision geometry.
 	# The gallery's overlapping supports form one continuous organic surface.
 	var joined: Array[Rect2] = []
-	for rect in Level.branches():
+	if room.is_empty():
+		return joined
+	for rect in room["branches"]:
 		var combined = rect
 		var i = 0
 		while i < joined.size():
@@ -113,10 +156,17 @@ func _draw_root(rect: Rect2, native_depth: int) -> void:
 	# would bisect the first root. Keep the entire end motif on each side.
 	var cap_width = 60.0
 	var center = Rect2(rect.position+Vector2(cap_width,-4),Vector2(rect.size.x-cap_width*2,native_depth*4))
-	draw_texture_rect_region(root_art,center,Rect2((rect.position.x+cap_width)/4.0,0,center.size.x/4.0,native_depth),Color.WHITE,false,false)
-	# The strip has no natural side endings. Borrow the complete outer ends
-	# of the matching authored short platform, retaining every source row.
-	var caps = _branch_texture(200)
-	draw_texture_rect_region(caps,Rect2(rect.position+Vector2(0,-4),Vector2(cap_width,68)),Rect2(0,0,15,17))
-	draw_texture_rect_region(caps,Rect2(Vector2(rect.end.x-cap_width,rect.position.y-4),Vector2(cap_width,68)),Rect2(35,0,15,17))
+	if stone_art != null:
+		# Plataforma de pedra: o mesmo desenho, com a faixa de pedra
+		# (topo de musgo) no centro e nas pontas.
+		draw_texture_rect_region(stone_art,center,Rect2((rect.position.x+cap_width)/4.0,0,center.size.x/4.0,native_depth),Color.WHITE,false,false)
+		draw_texture_rect_region(stone_art,Rect2(rect.position+Vector2(0,-4),Vector2(cap_width,64)),Rect2(0,0,15,16))
+		draw_texture_rect_region(stone_art,Rect2(Vector2(rect.end.x-cap_width,rect.position.y-4),Vector2(cap_width,64)),Rect2(113,0,15,16))
+	else:
+		draw_texture_rect_region(root_art,center,Rect2((rect.position.x+cap_width)/4.0,0,center.size.x/4.0,native_depth),Color.WHITE,false,false)
+		# The strip has no natural side endings. Borrow the complete outer ends
+		# of the matching authored short platform, retaining every source row.
+		var caps = _branch_texture(200)
+		draw_texture_rect_region(caps,Rect2(rect.position+Vector2(0,-4),Vector2(cap_width,68)),Rect2(0,0,15,17))
+		draw_texture_rect_region(caps,Rect2(Vector2(rect.end.x-cap_width,rect.position.y-4),Vector2(cap_width,68)),Rect2(35,0,15,17))
 	draw_rect(Rect2(rect.position+Vector2(4,0),Vector2(rect.size.x-8,4)),Color("79c91c"))

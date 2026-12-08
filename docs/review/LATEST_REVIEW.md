@@ -1,3 +1,135 @@
+# Parte 5 · O Centro / Amanita e os finais (2026-12-06)
+
+Esta branch (`feature/parte5-centro`) parte da `feature/parte4-mercado`.
+
+O que entrou:
+- **Seis salas:** delírio, eco, câmara secreta da Oxalis atrás de uma tábua podre.
+- **Mecânicas:** delírio de escala (só o desenho), eco de input (golpe fantasma no lugar original), Oxalis Roxa (C) e sinestesia na fase III.
+- **Amanita:** três fases e a fala de 20%, que se fecha ao ser interrompida. A percepção (memórias de toda a jornada) libera uma visão e a fala longa.
+- **Finais:** a escolha leva ao final bom ou ao ruim, em cartões com paisagem e créditos.
+- **Áudio:** 25 arquivos com `.import`.
+- **Arte** gerada.
+- **Suíte** `tests/parte5_centro.gd`.
+
+Evidência produzida aqui, sem o motor:
+- **Sintaxe:** gdparse em tudo.
+- **Layout:** `verify_rooms.py` sem falhas.
+- **Clímax dos avisos medido:** 1,37 s (catálogo: 1,36).
+- **Camadas:** cada camada tem a mesma duração da base (centro 41,143 s; amanita 57,600 s).
+
+A revisão independente (estática) apontou um bloqueio, já corrigido nas partes 4 e 5:
+- **Constante repetida:** `const Art` repetia uma constante do `world.gd`, o que impede a compilação no Godot 4. Renomeada para `MercadoArt` e `CentroArt`.
+
+Outras correções:
+- **Fala:** a arena é limpa quando a fala começa e quando a escolha é feita, para que se defender de um esporo não feche a chance de poupar a Amanita.
+- **Rotação:** a rotação da fase III agora aparece (`ignore_rotation` desligado).
+- **Perigo:** a camada de perigo continua tocando na fase III.
+- **HUD:** passa a mostrar a Oxalis assim que ela é colhida.
+
+Limites:
+- **Godot não executado.** As suítes não rodaram aqui.
+- **Antes do merge:** rode `python tools/check_project.py` e jogue a luta toda, incluindo os dois finais.
+- **Finais:** são cartões estáticos, não cutscenes.
+
+---
+
+# Parte 4 · Antigo Mercado / Irmãs Amanita (2026-12-06)
+
+Pedido: implementar as fases 4 e 5, uma por PR, com as boas práticas da main, da última branch do Diogo (parte 3), da do João (`feature/intro-textos-gdd`: salas estilo Hollow Knight, santuário, HUD, sem textos narrando golpes) e da do Gustavo (já integrada na main).
+
+Esta branch (`feature/parte4-mercado`) parte da branch do João, com a parte 3 atual (chão do moinho) integrada.
+
+O que entrou:
+- **Base das fases em salas** (`scripts/fases/`).
+- **Parte 4 completa:** seis salas, frutos com cheiro honesto, sala faminta, pratos da balança, tábuas, chefe duplo e a Coroa-de-Cristo.
+- **Áudio:** 34 arquivos gerados, com `.import`.
+- **Pixel art** gerada.
+- **Verificação de layout:** `tools/verify_rooms.py`.
+- **Suíte** `tests/parte4_mercado.gd`.
+
+Evidência produzida aqui, sem o motor:
+- **Sintaxe:** gdparse em tudo.
+- **Layout:** `verify_rooms.py` passou nas 91 checagens.
+- **Clímax dos avisos medido:** todos entre 1,33 e 1,37 s (catálogo: 1,36).
+- **Camadas:** cada camada tem a mesma duração da base (mercado 42,667 s; irmas 53,333 s).
+
+A revisão independente (estática) não achou bloqueio no jogo. Correções aplicadas:
+- **Teste travaria:** o fruto do portão ficava a 30 px do início e era comido sem ser visto. Agora fica em x 300.
+- **Cura infinita:** os frutos voltavam a cada entrada na sala. Agora ficam comidos até morrer ou trocar de capítulo.
+- **Aviso repetido:** a recusa do dash faminto tocava a cada quadro. Agora toca uma vez por toque.
+- **Irmãs sobrepostas:** se ficassem no mesmo x, não se separavam mais. Corrigido.
+- **Aviso vazio:** o aviso de chegada vazio aparecia por 5 s. Agora não aparece.
+- **Teste instável:** o teste da fome podia oscilar com um inimigo atacando no meio. Corrigido.
+
+Limites:
+- **Godot não executado.** As suítes não rodaram aqui.
+- **Antes do merge:** rode `python tools/check_project.py` e jogue a fase.
+- **Arte e balanceamento:** ainda não passaram por playtest.
+
+---
+
+# Parte 3 · rodada 2 (2026-12-04): áudio ausente, plataformas e travessia
+
+Pedido do usuário depois de testar:
+- áudio ausente;
+- plataformas iguais e sem sentido;
+- transição 1 → 3 ruim;
+- pouco dinamismo de posição e textura.
+
+O que mudou:
+- **Áudio ausente:** os 27 áudios novos não tinham `.import`. Gerei os `.import` no mesmo formato do repo (`dest` com o md5 do caminho, conferido contra um arquivo existente). O Godot completa o import ao abrir o projeto ou pelo `jogar.cmd`.
+- **Fase redesenhada:**
+  - chão próprio por região e plataformas tipadas, com função anotada em `level_campos.gd`;
+  - 6 tábuas podres e 2 plataformas móveis (carroça no cabo e elevador de grãos);
+  - desníveis com função (poço de debulha, vala, poço do moinho);
+  - silhuetas de fundo por região e nome da região ao entrar.
+- **Travessia:** mapa do reino com trajeto animado, região da parte 2 em névoa, falas e título da fase.
+- **Verificação estática:**
+  - gdparse em tudo;
+  - script de alcance: todas as plataformas são alcançáveis, e memórias, focos e inimigos estão apoiados;
+  - prévia aproximada em Python do layout.
+- **Testes:** a suíte `parte3_campos` ganhou checagens de travessia, tábuas, elevador, tipos de plataforma e focos de luz sem inimigos por perto.
+- **Segunda revisão independente:** nenhum bloqueio. Corrigidos: inimigos perto de três focos de luz; save antigo da parte 3 com ponto que não é mais foco (vai para o mais próximo); tábua cedendo com o druida no chão vizinho; texturas do chão regeneradas a cada renascimento (agora em cache, sem travar a tela).
+
+Limites: o Godot continua não executado neste ambiente. A arte do chão e das plataformas foi conferida só pela prévia em Python; falta captura real no motor.
+
+---
+
+# Parte 3 · Campos de Cultivo / Claviceps (2026-12-04)
+
+Pedido: criar a fase da parte 3 completa, seguindo o GDD v2, a ata de 27/10 e o padrão do projeto. A parte 2 está com outro membro do grupo, então as mudanças nos arquivos compartilhados são só ganchos.
+
+O que entrou:
+- **Capítulos:** `scripts/chapters.gd` define os capítulos 1 e 3, e a parte 2 entra entre eles.
+- **Fase:** `scripts/parte3/` traz dados, mundo, chefe, arte gerada e fundo.
+- **Áudio:** 27 arquivos novos, gerados por `tools/audio_gen/{compose_parte3,parte3_sfx}.py`.
+- **Teste:** suíte `tests/parte3_campos.gd`, já no runner.
+- **Documentação:** `docs/fases/parte3_campos_de_cultivo.md`.
+
+Evidência produzida aqui, sem o motor:
+- **Sintaxe:** gdparse em todos os .gd.
+- **Alturas:** degraus do chão de no máximo 72 px, conferidos por script; memórias, lótus e passagem apoiadas em superfícies.
+- **Clímax dos avisos medido:**
+  - tell_coro 1,37 s, tell_chuva 1,36 s, tell_ceifa 1,37 s (catálogo: 1,36);
+  - tell_grande_coro 1,81 s (catálogo: 1,8).
+- **Camadas e loops:** cada camada tem a mesma duração da base (campos 45,714 s; claviceps 60,000 s). As emendas não têm salto anômalo; o HF alto na emenda do combate vem do taiko no tempo 1.
+- **Revisão:** revisor separado com análise estática; as constatações e correções estão abaixo.
+
+O revisor separado não encontrou bloqueio: nada que impeça compilar ou rodar, e todos os ataques são desviáveis com as constantes do druida. Correções aplicadas a partir do relatório:
+- **Chuva atravessava galhos baixos.** Ficar sob um galho baixo não protegia da chuva da trilha. Agora o grão para na superfície e não fere quem está embaixo.
+- **Pulso magenta do Cordyceps no grande coro.** O desenho do pulso agora depende de `cordyceps_tells`; o grande coro usa explosão lilás.
+- **Eco do corista inaudível perto do centro da tela.** O eco era espelhado em torno da câmera, então um corista no centro ficava com o eco quase no mesmo lugar. Agora o espelho é em torno do druida, a pelo menos 200 px; a arena continua espelhando na borda oposta.
+- **Ajustes menores:** `tell_log` limitado a 64 entradas; altura dos colmos com `posmod`.
+- **Layout da vitória da parte 1:** conferido, os botões cabem na moldura.
+
+Limites:
+- **Godot não executado.** A suíte `parte3_campos` e as demais não rodaram aqui.
+- **Antes do merge:** rode `python tools/check_project.py` e jogue a fase (`-- --parte3`).
+- **`.import` dos áudios novos:** são criados no primeiro import.
+- **Arte procedural e balanceamento:** ainda não passaram por playtest.
+
+---
+
 # Áudio integrado — ata de 27/10 (2026-11-10)
 
 Pedido: fazer as tarefas de áudio da ata, integradas ao jogo e coerentes com as demais frentes (lótus/oração, memórias no cenário, regiões, chefes) e com o GDD v2.

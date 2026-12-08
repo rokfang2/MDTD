@@ -153,14 +153,14 @@ func _run() -> void:
 	check(game.state == "paused" and game.world.process_mode == Node.PROCESS_MODE_DISABLED,"pause still freezes the playable world")
 	await click(text_button(game.ui,"Menu"),"pause to menu")
 	check(game.state == "menu" and game.world == null and game.menu_scene != null,"pause menu returns to the original menu without a lingering world")
-	game.save_data = {"version":1,"checkpoint":[5310.0,506.0],"memories":["roots"],"flower":true}
+	game.save_data = {"version":1,"checkpoint":[300.0,578.0],"room":"galerias","checkpoint_lit":true,"memories":["roots"],"flower":true}
 	game.show_menu()
 	await frames(3)
 	menu = game.menu_scene
 	continue_button = button(menu,["Continue"])
 	check(continue_button != null and not continue_button.disabled and continue_button.visible,"continue is enabled for an existing checkpoint")
 	await click(continue_button,"Continue")
-	check(game.state == "playing" and absf(game.world.player.position.x-5310) < 2 and game.world.memories == ["roots"] and game.world.flower,"Continue restores checkpoint memories and earned flower")
+	check(game.state == "playing" and absf(game.world.player.position.x-300) < 2 and game.room_id == "galerias" and game.world.memories == ["roots"] and game.world.flower,"Continue restores checkpoint memories and earned flower")
 	check(game.menu_scene == null and not is_instance_valid(menu),"Continue also disposes menu UI and scrolling background")
 	var playing_world = game.world
 	game.show_pause()

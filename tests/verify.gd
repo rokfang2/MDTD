@@ -38,6 +38,13 @@ func _run() -> void:
 	check(game.state == "menu", "menu inicial")
 	game.new_game()
 	await frames(20)
+	check(game.world.mode == "sanctuary", "novo jogo nasce no santuário")
+	# A saída do santuário leva direto à primeira fase.
+	game.world.player.position = Vector2(1220, 590)
+	await frames(3)
+	await press("interact")
+	await frames(5)
+	check(game.world.mode == "trail", "santuário leva direto à primeira fase")
 	var player = game.world.player
 	check(player.is_on_floor(), "personagem nasce sobre o chão")
 	var start_x = player.position.x
@@ -96,18 +103,20 @@ func _run() -> void:
 	player.try_attack()
 	await frames(5)
 	check(enemy.hp == 0, "inimigo derrotado após dois golpes")
-	player.restore(Vector2(1490, 506))
+	game.start_room("ponte", Vector2(700, 450), 1.0)
+	player = game.world.player
 	await frames(4)
 	await press("interact")
 	await frames(100)
-	check(game.checkpoint == Vector2(1490, 506) and player.hp == 5, "lótus ativa checkpoint e cura")
+	check(game.checkpoint == Vector2(700, 450) and player.hp == 5, "lótus ativa checkpoint e cura")
 	check(FileAccess.file_exists("user://progress.json"), "progresso salvo em disco")
-	player.position = Vector2(1900, 506)
+	player.position = Vector2(400, 506)
 	await frames(4)
 	await press("interact")
 	check(game.state == "memory" and "border" in game.memories, "interação coleta memória e pausa o mundo")
 	game.resume_game()
-	player.position = Vector2(game.world.Level.PORTAL_X, 506)
+	game.start_room("vestibulo", Vector2(2494, 506), 1.0)
+	player = game.world.player
 	await frames(3)
 	await press("interact")
 	check(game.world.mode == "arena", "passagem E entra na arena")
@@ -153,9 +162,9 @@ func _run() -> void:
 	player.invulnerable = 0
 	player.take_damage(5, boss.position)
 	check(game.state == "dead", "morte abre renascimento e congela arena")
-	game.start_world("trail")
+	game._respawn()
 	await frames(5)
-	check(absf(game.world.player.position.x - 1490) < 2, "renascimento no último lótus")
+	check(absf(game.world.player.position.x - 700) < 2 and game.room_id == "ponte", "renascimento no último lótus")
 	game.start_world("arena")
 	await frames(5)
 	player = game.world.player

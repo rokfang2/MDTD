@@ -45,34 +45,36 @@ func _run() -> void:
 	trace = FileAccess.open(directory.path_join("positions.csv"),FileAccess.WRITE)
 	trace.store_csv_line(PackedStringArray(["capture","x","y","camera_x","camera_y","region"]))
 	var scenes = [
-		["01_old_new_connection",Vector2(6500,506)],
-		["02_gallery_descent",Vector2(6850,578)],
-		["03_gallery_lower",Vector2(7360,650)],
-		["04_gallery_upper",Vector2(7470,278)],
-		["05_third_lotus",Vector2(8525,506)],
-		["06_canopy_gap",Vector2(9020,506)],
-		["07_old_canopy",Vector2(9500,220)],
-		["08_canopy_lower",Vector2(9950,578)],
-		["09_fourth_lotus",Vector2(10635,450)],
-		["10_vestibule_lower",Vector2(11620,610)],
-		["11_vestibule_branch",Vector2(11850,222)],
-		["12_vestibule_crossroads",Vector2(11680,298)],
-		["13_final_gap",Vector2(12330,450)],
-		["14_nest_portal",Vector2(world.Level.PORTAL_X-40,506)]
+		["01_entrada", "entrada", Vector2(650, 490)],
+		["02_ponte_viva", "ponte", Vector2(900, 282)],
+		["03_poco_bacia", "poco", Vector2(1000, 650)],
+		["04_fungo", "fungo", Vector2(640, 590)],
+		["05_galerias_lotus", "galerias", Vector2(300, 578)],
+		["06_galerias_alto", "galerias", Vector2(1200, 278)],
+		["07_jardim", "jardim_alto", Vector2(1000, 354)],
+		["08_copas_alto", "copas", Vector2(1380, 220)],
+		["09_copas_vao", "copas", Vector2(850, 650)],
+		["10_nicho", "nicho", Vector2(300, 490)],
+		["11_vestibulo_bacia", "vestibulo", Vector2(750, 610)],
+		["12_vestibulo_alto", "vestibulo", Vector2(990, 222)],
+		["13_vestibulo_lotus", "vestibulo", Vector2(1700, 506)],
+		["14_nest_portal", "vestibulo", Vector2(2494, 506)]
 	]
 	for scene in scenes:
-		world.player.restore(scene[1])
+		game.start_room(String(scene[1]), scene[2], 1.0)
+		world = game.world
 		world.player.invulnerable = 100
 		world.player.facing = 1
 		world.shots.clear()
 		world.hazards.clear()
-		world.camera_target = clampf(scene[1].x,640,world.Level.WIDTH-640)
-		world.camera_target_y = clampf(scene[1].y-210,360,480)
+		world.camera_target = clampf(scene[2].x, 640, world._world_width() - 640)
+		world.camera_target_y = clampf(scene[2].y - 210, 360, 480)
 		await frames(10)
 		await snap(scene[0])
-	# Tab usa o mesmo caminho de input do jogo; o portal e os seis setores
+	# Tab usa o mesmo caminho de input do jogo; o portal e as nove salas
 	# devem caber no painel mesmo com a câmera no extremo novo da fase.
-	world.player.restore(Vector2(11530,298))
+	game.start_room("vestibulo", Vector2(820, 298), 1.0)
+	world = game.world
 	await frames(5)
 	Input.action_press("map")
 	await frames(2)
