@@ -35,6 +35,9 @@ var level_region_audio = AudioCues.REGION_AUDIO
 var arena_audio = {"music": "cordyceps", "ambience": "ninho", "roar": "cordyceps_rugido", "space": "ninho"}
 # Lavanda (flor da audição, parte 3): revela a direção real dos avisos por alguns segundos.
 var lavanda = false
+# Coroa-de-Cristo (parte 4): R ativa espinhos que refletem o próximo golpe.
+var coroa = false
+var coroa_cooldown = 0.0
 var lavanda_time = 0.0
 var lavanda_cooldown = 0.0
 var player
@@ -165,7 +168,7 @@ func _ready() -> void:
 				platforms.append(c)
 			branches.assign(room["branches"])
 			for data in room["enemies"]:
-				enemies.append({"x":float(data[0]),"y":float(data[1]),"home":float(data[0]),"base_y":float(data[1]),"hp":24,"t":0.0,"kind":data[2],"state":"patrol","timer":1.0,"direction":-1.0,"flash":0.0,"aim":Vector2.ZERO,"moving":false,"tag":""})
+				enemies.append({"x":float(data[0]),"y":float(data[1]),"home":float(data[0]),"base_y":float(data[1]),"hp":24,"t":0.0,"kind":data[2],"state":"patrol","timer":1.0,"direction":-1.0,"flash":0.0,"aim":Vector2.ZERO,"moving":false,"tag":str(data[3]) if data.size() > 3 else ""})
 		else:
 			for data in Level.ENEMIES:
 				enemies.append({"x":float(data[0]),"y":float(data[1]),"home":float(data[0]),"base_y":float(data[1]),"hp":24,"t":0.0,"kind":data[2],"state":"patrol","timer":1.0,"direction":-1.0,"flash":0.0,"aim":Vector2.ZERO,"moving":false,"tag":str(data[3]) if data.size() > 3 else ""})
@@ -301,7 +304,8 @@ func _ready() -> void:
 	player.dashed.connect(func(): sound.emit("dash"))
 	player.jumped.connect(func(): sound.emit("pulo"))
 	player.attack_started.connect(func(): sound.emit("espinho_brota"))
-	player.dash_refused.connect(func(): sound.emit("dash_bloqueado"))
+	player.dash_refused.connect(func(): sound.emit("fome_vazia" if player.dash_hunger and not player.dash_fed else "dash_bloqueado"))
+	player.thorned.connect(_on_thorned)
 	player.stepped.connect(_on_step)
 	player.landed.connect(_on_land)
 	add_child(player)
@@ -423,6 +427,7 @@ func _physics_process(dt: float) -> void:
 	exit_grace = maxf(0, exit_grace - dt)
 	lavanda_time = maxf(0, lavanda_time - dt)
 	lavanda_cooldown = maxf(0, lavanda_cooldown - dt)
+	coroa_cooldown = maxf(0, coroa_cooldown - dt)
 	pulse_time = maxf(0,pulse_time-dt)
 	_tick_lotus(dt)
 	shake = maxf(0, shake - dt * 25)
@@ -457,6 +462,8 @@ func _physics_process(dt: float) -> void:
 		use_flower()
 	if InputMap.has_action("lavanda") and Input.is_action_just_pressed("lavanda") and player.enabled:
 		use_lavanda()
+	if InputMap.has_action("coroa") and Input.is_action_just_pressed("coroa") and player.enabled:
+		use_coroa()
 	queue_redraw()
 
 func _tick_sanctuary(dt: float) -> void:
@@ -817,7 +824,7 @@ func _tick_arena(dt: float) -> void:
 			reward_claimed.emit()
 	if _tick_prayer(dt):
 		return
-	if boss.active and boss.state != "phase_shift" and player.position.distance_to(boss.position + Vector2(0, -50)) < 80:
+	if _boss_touches_player():
 		player.take_damage(1, boss.position)
 	if boss.state == "dying":
 		prompt = boss_dying_prompt
@@ -839,21 +846,37 @@ func _on_slash(origin: Vector2, direction: float) -> void:
 			enemy.timer = 0.65
 			burst(Vector2(enemy.x, enemy.y - 30), Color("b6c4f9"), 10)
 			sound.emit("golpe_acerta")
+			_on_hit_landed()
 			if audio != null:
 				audio.play("formiga_morte" if enemy.hp <= 0 else "formiga_dano", Vector2(enemy.x, enemy.y - 40))
 				if enemy.hp <= 0 and fly_emitters.has(i):
 					audio.remove_emitter(fly_emitters[i])
 					fly_emitters.erase(i)
 	if boss != null and boss.active:
-		var diff = boss.position + Vector2(0, -70) - origin
-		# A silhueta larga do guardião projeta76px além do centro do alvo.
-		if absf(diff.y) < 110 and diff.x * direction > 0 and diff.x * direction < Druid.SLASH_REACH + 76:
-			boss.receive_hit(12)
-			burst(origin + Vector2(direction * 70, 0), Color("e0ffc0"), 12)
-			sound.emit("golpe_pesado")
-			if boss.hp > 0 and int(boss.hp / 12.0) % 3 == 0:
-				sound.emit(boss_pain_cue)
-			shake = 3
+		_slash_boss(origin, direction)
+
+## Golpe no chefe. Fases com chefe de outra forma (ex.: duas irmãs) sobrescrevem.
+func _slash_boss(origin: Vector2, direction: float) -> void:
+	var diff = boss.position + Vector2(0, -70) - origin
+	# A silhueta larga do guardião projeta76px além do centro do alvo.
+	if absf(diff.y) < 110 and diff.x * direction > 0 and diff.x * direction < Druid.SLASH_REACH + 76:
+		boss.receive_hit(12)
+		burst(origin + Vector2(direction * 70, 0), Color("e0ffc0"), 12)
+		sound.emit("golpe_pesado")
+		if boss.hp > 0 and int(boss.hp / 12.0) % 3 == 0:
+			sound.emit(boss_pain_cue)
+		shake = 3
+		_on_hit_landed()
+
+## Todo acerto (inimigo ou chefe) sacia a fome do dash, quando ela está ativa.
+func _on_hit_landed() -> void:
+	if player.dash_hunger and not player.dash_fed:
+		player.feed_dash()
+		sound.emit("fome_saciada")
+
+## Contato com o corpo do chefe. Fases com chefe de outra forma sobrescrevem.
+func _boss_touches_player() -> bool:
+	return boss.active and boss.state != "phase_shift" and player.position.distance_to(boss.position + Vector2(0, -50)) < 80
 
 func _boss_attack(kind: String, target: Vector2, phase: int) -> void:
 	if not player.enabled:
@@ -931,6 +954,39 @@ func use_lavanda() -> bool:
 	sound.emit("lavanda_revela")
 	toast.emit("LAVANDA  ·  o som não engana por 5 s")
 	return true
+
+func use_coroa() -> bool:
+	if not coroa or coroa_cooldown > 0:
+		return false
+	player.thorns = 4.0
+	coroa_cooldown = 14.0
+	burst(player.position + Vector2(0, -40), Color("e8506a"), 24)
+	sound.emit("coroa_ativa")
+	return true
+
+## Espinhos refletem o golpe: fere o inimigo mais próximo da origem ou o chefe.
+func _on_thorned(source: Vector2) -> void:
+	sound.emit("coroa_reflete")
+	shake = 4
+	for k in range(10):
+		var angle = k * TAU / 10
+		particles.append({"pos": player.position + Vector2(0, -40), "vel": Vector2(cos(angle), sin(angle)) * 260, "life": 0.4, "color": Color("e8506a")})
+	if boss != null and boss.active:
+		_reflect_to_boss(source)
+		return
+	var best = -1
+	for i in range(enemies.size()):
+		if enemies[i].hp > 0 and Vector2(enemies[i].x, enemies[i].y - 30).distance_to(source) < 220:
+			if best < 0 or Vector2(enemies[i].x, enemies[i].y).distance_to(source) < Vector2(enemies[best].x, enemies[best].y).distance_to(source):
+				best = i
+	if best >= 0:
+		enemies[best].hp -= 24
+		enemies[best].flash = 0.2
+		burst(Vector2(enemies[best].x, enemies[best].y - 30), Color("e8506a"), 12)
+
+func _reflect_to_boss(_source: Vector2) -> void:
+	boss.receive_hit(12)
+	burst(boss.position + Vector2(0, -80), Color("e8506a"), 14)
 
 ## Posição do eco de um aviso. Uma fase pode mentir sobre a direção (Claviceps): o eco vai
 ## para o lado espelhado em torno da câmera. O bus Telegraph não usa isto para mentir.

@@ -7,6 +7,7 @@ const AudioCues = preload("res://scripts/audio_cues.gd")
 const OriginalMenu = preload("res://scenes/main_menu.tscn")
 const Intro = preload("res://scripts/intro.gd")
 const ChapterTransition = preload("res://scripts/chapter_transition.gd")
+const EndingArt = preload("res://scripts/parte5/ending_art.gd")
 const DialogFrame = preload("res://scripts/dialog_frame.gd")
 const SAVE_PATH = "user://progress.json"
 const CREAM = Color("f4e8ca")
@@ -35,6 +36,12 @@ var flower = false
 # Capítulo atual (scripts/chapters.gd) e flor da parte 3.
 var chapter = 1
 var lavanda = false
+var coroa = false
+# Frutos da trilha já comidos nesta vida (partes com frutos); limpa ao morrer e ao trocar de capítulo.
+var eaten_fruits: Array = []
+# Oxalis Roxa (parte 5, secreta) e o final alcançado ("bom"/"ruim").
+var oxalis = false
+var ending = ""
 var title_font: SystemFont
 var sfx: AudioStreamPlayer
 var ambience: AudioStreamPlayer
@@ -76,6 +83,17 @@ func _ready() -> void:
 		chapter = 3
 		checkpoint = Chapters.data(3).start
 		start_world("trail")
+	elif "--parte4" in args or "--parte4-arena" in args or "--parte5" in args or "--parte5-arena" in args:
+		# Atalho de teste: entra direto na parte 4 ou 5 com as flores das fases anteriores.
+		chapter = 5 if ("--parte5" in args or "--parte5-arena" in args) else 4
+		flower = true
+		lavanda = true
+		coroa = chapter == 5
+		checkpoint = Chapters.data(chapter).start
+		room_id = _start_room(chapter)
+		checkpoint_room = room_id
+		checkpoint_lit = false
+		start_world("arena" if ("--parte4-arena" in args or "--parte5-arena" in args) else "trail")
 	elif "--arena" in args:
 		start_world("arena")
 	elif "--trail" in args:
@@ -89,7 +107,7 @@ func _ready() -> void:
 		_capture.call_deferred()
 
 func _setup_inputs() -> void:
-	var bindings = {"left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "jump": [KEY_SPACE, KEY_W, KEY_UP], "dash": [KEY_SHIFT, KEY_K], "attack": [KEY_J, KEY_X], "down": [KEY_S, KEY_DOWN], "map": [KEY_TAB], "interact": [KEY_E], "flower": [KEY_F], "lavanda": [KEY_Q], "pause": [KEY_ESCAPE], "mute": [KEY_M]}
+	var bindings = {"left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "jump": [KEY_SPACE, KEY_W, KEY_UP], "dash": [KEY_SHIFT, KEY_K], "attack": [KEY_J, KEY_X], "down": [KEY_S, KEY_DOWN], "map": [KEY_TAB], "interact": [KEY_E], "flower": [KEY_F], "lavanda": [KEY_Q], "coroa": [KEY_R], "oxalis": [KEY_C], "pause": [KEY_ESCAPE], "mute": [KEY_M]}
 	for action in bindings:
 		if not InputMap.has_action(action):
 			InputMap.add_action(action)
@@ -254,24 +272,32 @@ func show_controls() -> void:
 func new_game() -> void:
 	chapter = Chapters.ORDER[0]
 	checkpoint = Chapters.data(chapter).start
-	room_id = "entrada"
-	checkpoint_room = "entrada"
+	room_id = _start_room(chapter)
+	checkpoint_room = room_id
 	checkpoint_lit = false
+	eaten_fruits.clear()
 	memories.clear()
 	flower = false
 	lavanda = false
+	coroa = false
+	oxalis = false
 	# Novo jogo nasce no Santuário do Lótus; a saída dele leva à trilha.
 	start_world("sanctuary")
 	audio.play("lotus_renascimento")
+
+## Sala inicial de um capítulo com salas (fases lineares ignoram).
+func _start_room(id: int) -> String:
+	return String(Chapters.data(id).get("start_room", "entrada"))
 
 ## Travessia até o próximo capítulo: mapa do reino com o trajeto e falas; depois começa a fase.
 func start_travel(id: int) -> void:
 	var leaving = chapter
 	chapter = id
 	checkpoint = Chapters.data(id).start
-	room_id = "entrada"
-	checkpoint_room = "entrada"
+	room_id = _start_room(id)
+	checkpoint_room = room_id
 	checkpoint_lit = false
+	eaten_fruits.clear()
 	_write_save()
 	if world != null and is_instance_valid(world):
 		remove_child(world)
@@ -304,13 +330,15 @@ func _remove_travel() -> void:
 func start_chapter(id: int) -> void:
 	chapter = id
 	checkpoint = Chapters.data(id).start
-	room_id = "entrada"
-	checkpoint_room = "entrada"
+	room_id = _start_room(id)
+	checkpoint_room = room_id
 	checkpoint_lit = false
+	eaten_fruits.clear()
 	_write_save()
 	start_world("trail")
 	audio.play("lotus_renascimento")
-	show_notice(Chapters.data(id).intro_notice, 5)
+	if String(Chapters.data(id).intro_notice) != "":
+		show_notice(Chapters.data(id).intro_notice, 5)
 
 func continue_game() -> void:
 	var saved = save_data.get("checkpoint", [130, 490])
@@ -318,6 +346,9 @@ func continue_game() -> void:
 	memories.assign(save_data.get("memories", []))
 	flower = bool(save_data.get("flower", false))
 	lavanda = bool(save_data.get("lavanda", false))
+	coroa = bool(save_data.get("coroa", false))
+	oxalis = bool(save_data.get("oxalis", false))
+	ending = str(save_data.get("ending", ""))
 	# Saves antigos não têm capítulo: são da parte 1.
 	var saved_chapter = int(save_data.get("chapter", 1))
 	chapter = saved_chapter if Chapters.has(saved_chapter) else 1
@@ -344,8 +375,22 @@ func continue_game() -> void:
 			else:
 				checkpoint_room = "entrada"
 		room_id = checkpoint_room
-	elif chapter != 1:
-		# Parte 3+: um ponto salvo que não é mais um foco de luz (layout mudou) vai para o mais próximo.
+	elif Chapters.data(chapter).has("start_room"):
+		# Capítulos com salas (parte 4+): a sala e o foco salvos precisam existir;
+		# senão o druida volta ao início do capítulo.
+		var lotuses: Array = load(Chapters.data(chapter).level).all_lotuses()
+		checkpoint_room = str(save_data.get("room", ""))
+		var valid = false
+		for entry in lotuses:
+			if checkpoint_room == entry["room"] and checkpoint == entry["pos"]:
+				valid = true
+		if not valid:
+			checkpoint = Chapters.data(chapter).start
+			checkpoint_room = _start_room(chapter)
+			checkpoint_lit = false
+		room_id = checkpoint_room
+	else:
+		# Parte 3: um ponto salvo que não é mais um foco de luz (layout mudou) vai para o mais próximo.
 		var lotuses: Array = load(Chapters.data(chapter).level).LOTUSES
 		if checkpoint.distance_to(Chapters.data(chapter).start) > 1.0 and not lotuses.has(checkpoint):
 			var nearest = lotuses[0]
@@ -413,7 +458,18 @@ func _create_world(mode: String, spawn: Vector2 = Vector2.ZERO, has_spawn: bool 
 	world.memories.assign(memories)
 	world.flower = flower
 	world.lavanda = lavanda
-	if mode == "trail" and chapter == 1:
+	world.coroa = coroa
+	if "eaten_fruits" in world:
+		world.eaten_fruits = eaten_fruits
+	if "oxalis" in world:
+		world.oxalis = oxalis
+	if "perception" in world:
+		world.perception = perception()
+	if world.has_signal("ending_chosen"):
+		world.ending_chosen.connect(_ending)
+		world.choice_offered.connect(_show_choice)
+		world.oxalis_found.connect(func(): oxalis = true; _build_hud(world.mode))
+	if mode == "trail" and world.use_rooms:
 		world.room_id = room_id
 		world.checkpoint_room = checkpoint_room
 		world.spawn_point = spawn
@@ -473,9 +529,17 @@ func _build_hud(mode: String) -> void:
 	prompt_label.add_theme_color_override("font_shadow_color", Color.BLACK)
 	prompt_label.add_theme_constant_override("shadow_offset_y", 2)
 	var keys = "A D  mover     Espaço  pular     Shift  dash     J / clique  atacar     E  interagir     Esc  pausa"
+	var extra = 0
 	if lavanda:
 		keys += "     Q  Lavanda"
-	_label(hud, keys, Vector2(280 if not lavanda else 230, 687), 13, Color("bbd1c6"), 1040)
+		extra += 1
+	if coroa:
+		keys += "     R  Coroa"
+		extra += 1
+	if oxalis:
+		keys += "     C  Oxalis"
+		extra += 1
+	_label(hud, keys, Vector2(280 - extra * 50, 687), 13, Color("bbd1c6"), 1040)
 	if mode == "arena":
 		boss_name = _label(hud, info.boss_name, Vector2(320, 624), 19, CREAM, 640, true)
 		boss_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -516,6 +580,12 @@ func _update_hud(dt: float) -> void:
 		status += "F · Calêndula " + ("pronta" if world.flower_cooldown <= 0 else "%.0fs" % world.flower_cooldown)
 	if lavanda:
 		status += "   Q · Lavanda " + ("ativa %.0fs" % world.lavanda_time if world.lavanda_time > 0 else ("pronta" if world.lavanda_cooldown <= 0 else "%.0fs" % world.lavanda_cooldown))
+	if coroa:
+		status += "   R · Coroa " + ("espinhos %.0fs" % world.player.thorns if world.player.thorns > 0 else ("pronta" if world.coroa_cooldown <= 0 else "%.0fs" % world.coroa_cooldown))
+	if oxalis and "oxalis_time" in world:
+		status += "   C · Oxalis " + ("aberta %.0fs" % world.oxalis_time if world.oxalis_time > 0 else ("pronta" if world.oxalis_cooldown <= 0 else "%.0fs" % world.oxalis_cooldown))
+	if world.player.dash_hunger:
+		status += "   DASH " + ("pronto" if world.player.dash_fed else "faminto · acerte um alvo")
 	if world.mode == "trail":
 		status += "   Tab · mapa   S + Espaço · descer raiz"
 	if world.map_open:
@@ -601,15 +671,83 @@ func _death() -> void:
 	_button(ui, "Menu", Vector2(697, 445), show_menu, false, 205)
 
 func _respawn() -> void:
+	eaten_fruits.clear()
 	room_id = checkpoint_room
 	start_world("trail")
 	audio.play("lotus_renascimento")
+
+## Percepção acumulada (GDD §5): memórias escutadas sobre o total das fases jogáveis (0..1).
+func perception() -> float:
+	var total = 0
+	var heard = 0
+	for id in Chapters.ORDER:
+		var level = load(String(Chapters.data(id).get("level", "")))
+		if level == null:
+			continue
+		var items: Array = level.get_script_constant_map()["MEMORIES"] if level.get_script_constant_map().has("MEMORIES") else level.all_memories()
+		for item in items:
+			total += 1
+			if String(item["id"]) in memories:
+				heard += 1
+	return float(heard) / maxf(1.0, float(total))
+
+## A fala da Amanita terminou sem ser interrompida: a escolha aparece (GDD §8).
+func _show_choice() -> void:
+	if world == null or not is_instance_valid(world):
+		return
+	state = "choice"
+	world.process_mode = Node.PROCESS_MODE_DISABLED
+	_overlay("A escolha", "Ela terminou de falar. A raiz de tudo espera, sem se defender.\n\nVocê veio até aqui pela vingança. O que faz agora?", Color("f0a8d0"))
+	_button(ui, "Poupar a Amanita", Vector2(347, 470), _choose.bind(true), true, 290).grab_focus()
+	_button(ui, "Golpear", Vector2(657, 470), _choose.bind(false), false, 250)
+
+func _choose(spare: bool) -> void:
+	_clear(ui)
+	state = "playing"
+	world.process_mode = Node.PROCESS_MODE_INHERIT
+	world.choose(spare)
+
+const ENDINGS = {
+	"bom": [
+		["Um pacto de fronteira", "A Amanita recua para uma terra longe do reino. A Rede vai com ela, fio por fio.\n\nO druida guarda as gemas no amuleto e abre mão da vingança que o trouxe até aqui."],
+		["O reino sobrevive", "O solo continua vivo: alguém ainda devolve à terra o que morre.\n\nNão é um final feliz barato. É agridoce, e foi escolhido."],
+	],
+	"ruim": [
+		["A raiz de tudo", "A Amanita cai. Numa última visão, o druida vê as primeiras plantas descendo e cortando os fios dourados da Rede."],
+		["O reino murcha", "Sem a Rede, nada mais decompõe o que morre. O solo do Reino Verdejante endurece, estéril.\n\nO herói destruiu a base de vida do reino que jurou proteger."],
+	],
+}
+
+## Final (GDD §8): cartões de texto com uma paisagem que floresce (bom) ou murcha (ruim).
+func _ending(kind: String, card: int = 0) -> void:
+	if card == 0:
+		ending = kind
+		state = "ending"
+		if world != null and is_instance_valid(world):
+			world.process_mode = Node.PROCESS_MODE_DISABLED
+		_write_save()
+		audio.set_focus("blessing")
+		audio.set_music("final_bom" if kind == "bom" else "final_ruim", 2.0)
+	var cards: Array = ENDINGS.get(kind, ENDINGS["ruim"])
+	if card >= cards.size():
+		_overlay("Obrigado por jogar", "Mushrooms Deserve to Die\n\nMemórias escutadas: %d%%  ·  final %s" % [roundi(perception() * 100), "bom" if kind == "bom" else "ruim"], Color("c9a227"))
+		_button(ui, "Menu", Vector2(347, 470), show_menu, true, 290).grab_focus()
+		return
+	_overlay(cards[card][0], cards[card][1], Color("78e6d2") if kind == "bom" else Color("8a7a70"))
+	var art = EndingArt.new()
+	art.kind = kind
+	art.step = card
+	ui.add_child(art)
+	_button(ui, "Continuar", Vector2(347, 470), _ending.bind(kind, card + 1), true, 290).grab_focus()
 
 func _victory() -> void:
 	var info = Chapters.data(chapter)
 	if info.reward == "lavanda":
 		lavanda = true
 		world.lavanda = true
+	elif info.reward == "coroa":
+		coroa = true
+		world.coroa = true
 	else:
 		flower = true
 		world.flower = true
@@ -617,7 +755,7 @@ func _victory() -> void:
 	state = "victory"
 	world.process_mode = Node.PROCESS_MODE_DISABLED
 	var blessing: String = info.victory_text
-	_overlay(info.victory_title, blessing, Color("c9a227") if info.reward == "flower" else Color("9d7fd6"))
+	_overlay(info.victory_title, blessing, Color(String(info.get("victory_color", "c9a227" if info.reward == "flower" else "9d7fd6"))))
 	# Bênção da flor sagrada: a flor fala com voz própria sobre a trilha do encontro.
 	audio.set_focus("blessing")
 	audio.play(info.victory_sound)
@@ -645,7 +783,7 @@ func _read_save() -> void:
 func _write_save() -> void:
 	if not persist_progress:
 		return
-	save_data = {"version": 1, "chapter": chapter, "checkpoint": [checkpoint.x, checkpoint.y], "room": checkpoint_room, "checkpoint_lit": checkpoint_lit, "memories": memories, "flower": flower, "lavanda": lavanda}
+	save_data = {"version": 1, "chapter": chapter, "checkpoint": [checkpoint.x, checkpoint.y], "room": checkpoint_room, "checkpoint_lit": checkpoint_lit, "memories": memories, "flower": flower, "lavanda": lavanda, "coroa": coroa, "oxalis": oxalis, "ending": ending}
 	var file = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(save_data))

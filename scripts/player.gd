@@ -12,6 +12,8 @@ signal jumped
 signal landed(impact: float)
 signal attack_started
 signal dash_refused
+# Coroa-de-Cristo (parte 4): com espinhos ativos, o próximo golpe recebido é refletido.
+signal thorned(source: Vector2)
 
 const SPEED = 310.0
 const GRAVITY = 1800.0
@@ -76,6 +78,11 @@ var combo_until = -1.0      # até quando (em clock) o próximo golpe continua o
 var attack_windup_total = ATTACK_WINDUP_DURATION
 var sword_end_start = -1.0  # clock em que o golpe 1 acabou sem continuação
 var ghosts: Array = []
+# Fome (Irmãs Amanita, parte 4): com dash_hunger, o dash só recarrega acertando um alvo.
+var dash_hunger = false
+var dash_fed = true
+# Espinhos da Coroa-de-Cristo (segundos restantes).
+var thorns = 0.0
 
 func _ready() -> void:
 	collision_layer = 2
@@ -123,6 +130,7 @@ func _physics_process(dt: float) -> void:
 	land_pulse = maxf(0, land_pulse - dt)
 	numb = maxf(0, numb - dt)
 	inverted = maxf(0, inverted - dt)
+	thorns = maxf(0, thorns - dt)
 	for ghost in ghosts:
 		ghost.life -= dt
 	ghosts = ghosts.filter(func(g): return g.life > 0)
@@ -279,6 +287,16 @@ func _physics_process(dt: float) -> void:
 func try_dash() -> bool:
 	if praying or not enabled or numb > 0 or dash_cooldown > 0 or hurt_lock > 0 or dash_time > 0 or (is_on_floor() and Input.is_action_pressed("down")):
 		return false
+	if dash_hunger and not dash_fed:
+		# Uma recusa por toque (o buffer de 0,12 s não repete o aviso a cada quadro).
+		if dash_buffer > 0:
+			dash_buffer = 0
+			dash_refused.emit()
+		elif not Input.is_action_pressed("dash"):
+			dash_refused.emit()
+		return false
+	if dash_hunger:
+		dash_fed = false
 	dash_direction = facing
 	attack_pending = false
 	attack_time = 0
@@ -307,6 +325,12 @@ func try_attack() -> bool:
 func take_damage(amount: int, source: Vector2) -> void:
 	if not enabled or invulnerable > 0:
 		return
+	if thorns > 0:
+		# Espinhos: o golpe volta para quem bateu e o druida não sofre dano.
+		thorns = 0
+		invulnerable = 0.6
+		thorned.emit(source)
+		return
 	praying = false
 	hp = maxi(0, hp - amount)
 	invulnerable = 1.15
@@ -322,6 +346,19 @@ func take_damage(amount: int, source: Vector2) -> void:
 	if hp == 0:
 		enabled = false
 		died.emit()
+
+## Eco de input (Amanita, parte 5): um pulo feito 3 s atrás se repete sozinho.
+func force_jump() -> bool:
+	if praying or not enabled or hurt_lock > 0 or dash_time > 0 or not (is_on_floor() or coyote > 0):
+		return false
+	velocity.y = JUMP
+	coyote = 0
+	jumped.emit()
+	return true
+
+## Fome saciada: um acerto devolve o dash.
+func feed_dash() -> void:
+	dash_fed = true
 
 func restore(at: Vector2) -> void:
 	praying = false

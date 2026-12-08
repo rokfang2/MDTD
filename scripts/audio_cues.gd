@@ -82,6 +82,50 @@ const CUES = {
 	"esporao_impacto": {"files": ["sfx/esporao_impacto.wav"], "db": -6.0, "pitch": 0.05},
 	"lavanda_revela": {"files": ["sfx/lavanda_revela.wav"], "db": -6.0},
 	"bencao_lavanda": {"files": ["sfx/bencao_lavanda.wav"], "bus": "Music", "db": -3.0},
+	# Parte 4 · Antigo Mercado / Irmãs Amanita (paladar e olfato) ---------------------
+	"passo_pedra": {"files": ["sfx/passo_pedra_01.wav", "sfx/passo_pedra_02.wav", "sfx/passo_pedra_03.wav"], "db": -12.0, "pitch": 0.06, "gap": 0.08},
+	# Fungadas: pista sonora honesta dos frutos (doce = verdadeiro, azeda = isca).
+	"fungada_doce": {"files": ["sfx/fungada_doce.wav"], "db": -8.0, "pitch": 0.04, "gap": 0.3},
+	"fungada_azeda": {"files": ["sfx/fungada_azeda.wav"], "db": -8.0, "pitch": 0.04, "gap": 0.3},
+	"tell_bote": {"files": ["sfx/tell_bote.wav"], "bus": "Telegraph", "db": -2.0, "climax": TELL_CLIMAX},
+	"tell_isca": {"files": ["sfx/tell_isca.wav"], "bus": "Telegraph", "db": -3.0, "climax": TELL_CLIMAX},
+	"tell_verrugas": {"files": ["sfx/tell_verrugas.wav"], "bus": "Telegraph", "db": -2.0, "climax": TELL_CLIMAX},
+	"tell_nuvem": {"files": ["sfx/tell_nuvem.wav"], "bus": "Telegraph", "db": -3.0, "climax": TELL_CLIMAX},
+	"tell_oferta": {"files": ["sfx/tell_oferta.wav"], "bus": "Telegraph", "db": -3.0, "climax": TELL_CLIMAX},
+	"bote_golpe": {"files": ["sfx/bote_golpe.wav"], "db": -3.0, "pitch": 0.03},
+	"isca_planta": {"files": ["sfx/isca_planta.wav"], "db": -5.0, "pitch": 0.04},
+	"verrugas_lanca": {"files": ["sfx/verrugas_lanca.wav"], "db": -5.0, "pitch": 0.04},
+	"nuvem_sopro": {"files": ["sfx/nuvem_sopro.wav"], "db": -5.0},
+	"oferta_cai": {"files": ["sfx/oferta_cai.wav"], "db": -5.0, "pitch": 0.04},
+	"fruta_real": {"files": ["sfx/fruta_real.wav"], "db": -6.0},
+	"fruta_falsa": {"files": ["sfx/fruta_falsa.wav"], "db": -4.0, "pitch": 0.04},
+	"fome_vazia": {"files": ["sfx/fome_vazia.wav"], "db": -8.0, "gap": 0.25},
+	"fome_saciada": {"files": ["sfx/fome_saciada.wav"], "db": -9.0, "gap": 0.2},
+	"coroa_ativa": {"files": ["sfx/coroa_ativa.wav"], "db": -6.0},
+	"coroa_reflete": {"files": ["sfx/coroa_reflete.wav"], "db": -3.0},
+	"irmas_rugido": {"files": ["sfx/irmas_rugido.wav"], "db": -4.0},
+	"irmas_dor": {"files": ["sfx/irmas_dor.wav"], "db": -7.0, "pitch": 0.06, "gap": 0.6},
+	"phalloides_dor": {"files": ["sfx/phalloides_dor.wav"], "db": -7.0, "pitch": 0.06, "gap": 0.6},
+	"pantherina_dor": {"files": ["sfx/pantherina_dor.wav"], "db": -7.0, "pitch": 0.06, "gap": 0.6},
+	"bencao_coroa": {"files": ["sfx/bencao_coroa.wav"], "bus": "Music", "db": -3.0},
+	# Parte 5 · O Centro / Amanita (sinestesia, chefe final) ---------------------------
+	"passo_micelio": {"files": ["sfx/passo_micelio_01.wav", "sfx/passo_micelio_02.wav", "sfx/passo_micelio_03.wav"], "db": -12.0, "pitch": 0.06, "gap": 0.08},
+	"tell_anel": {"files": ["sfx/tell_anel.wav"], "bus": "Telegraph", "db": -2.0, "climax": TELL_CLIMAX},
+	"tell_esporos_sonho": {"files": ["sfx/tell_esporos_sonho.wav"], "bus": "Telegraph", "db": -3.0, "climax": TELL_CLIMAX},
+	"tell_pintas": {"files": ["sfx/tell_pintas.wav"], "bus": "Telegraph", "db": -3.0, "climax": TELL_CLIMAX},
+	"tell_raiz": {"files": ["sfx/tell_raiz.wav"], "bus": "Telegraph", "db": -2.0, "climax": TELL_CLIMAX},
+	"anel_onda": {"files": ["sfx/anel_onda.wav"], "db": -3.0, "pitch": 0.03},
+	"esporos_soltos": {"files": ["sfx/esporos_soltos.wav"], "db": -6.0, "pitch": 0.04},
+	"pintas_caem": {"files": ["sfx/pintas_caem.wav"], "db": -5.0, "pitch": 0.04},
+	"raiz_irrompe": {"files": ["sfx/raiz_irrompe.wav"], "db": -3.0, "pitch": 0.03},
+	"amanita_canto": {"files": ["sfx/amanita_canto.wav"], "db": -4.0},
+	"amanita_dor": {"files": ["sfx/amanita_dor.wav"], "db": -7.0, "pitch": 0.05, "gap": 0.6},
+	"amanita_fala": {"files": ["sfx/amanita_fala.wav"], "bus": "Voice", "db": -8.0},
+	"fala_interrompida": {"files": ["sfx/fala_interrompida.wav"], "db": -4.0},
+	# Eco de input: som próprio, fora do Telegraph (não é aviso de ataque do chefe).
+	"eco_repete": {"files": ["sfx/eco_repete.wav"], "db": -9.0, "pitch": 0.05, "gap": 0.08},
+	"oxalis_abre": {"files": ["sfx/oxalis_abre.wav"], "db": -6.0},
+	"bencao_oxalis": {"files": ["sfx/bencao_oxalis.wav"], "bus": "Music", "db": -3.0},
 	# Interface ----------------------------------------------------------------------
 	"ui_mover": {"files": ["sfx/menu_mover.wav"], "bus": "UI", "db": -4.0, "gap": 0.05},
 	"ui_confirmar": {"files": ["sfx/menu_confirmar.wav"], "bus": "UI", "db": -2.0, "gap": 0.05},
@@ -105,6 +149,14 @@ const MUSIC = {
 	"claviceps": {"file": "music/combate_claviceps.ogg", "layer": "music/combate_claviceps_fase2.ogg", "db": -3.0, "layer_db": -2.0},
 	# Falsa calma do grande coro: o aviso real segue no bus Telegraph e o pulso visual marca o golpe.
 	"claviceps_calma": {"file": "music/claviceps_falsa_calma.ogg", "db": -4.0},
+	# Parte 4
+	"mercado": {"file": "music/musica_mercado.ogg", "layer": "music/mercado_perigo.ogg", "db": -4.0, "layer_db": -3.0},
+	"irmas": {"file": "music/combate_irmas.ogg", "layer": "music/combate_irmas_fase2.ogg", "db": -3.0, "layer_db": -2.0},
+	# Parte 5
+	"centro": {"file": "music/musica_centro.ogg", "layer": "music/centro_perigo.ogg", "db": -4.0, "layer_db": -3.0},
+	"amanita": {"file": "music/combate_amanita.ogg", "layer": "music/combate_amanita_fase.ogg", "db": -3.0, "layer_db": -2.0},
+	"final_bom": {"file": "music/final_bom.ogg", "db": -4.0},
+	"final_ruim": {"file": "music/final_ruim.ogg", "db": -4.0},
 }
 
 const AMBIENCE = {
@@ -114,6 +166,10 @@ const AMBIENCE = {
 	"ninho": {"file": "ambience/amb_ninho.ogg", "db": -2.0},
 	"campo": {"file": "ambience/amb_campo.ogg", "db": -2.0},
 	"moinho": {"file": "ambience/amb_moinho.ogg", "db": -2.0},
+	"mercado": {"file": "ambience/amb_mercado.ogg", "db": -2.0},
+	"porao": {"file": "ambience/amb_porao.ogg", "db": -2.0},
+	"centro": {"file": "ambience/amb_centro.ogg", "db": -2.0},
+	"camara": {"file": "ambience/amb_camara.ogg", "db": -2.0},
 }
 
 # Loops posicionais (AudioStreamPlayer2D), em WAV com loop exato (chunk smpl); range em px a partir da câmera.
@@ -126,6 +182,8 @@ const LOOPS = {
 	"mosca_zumbido": {"file": "loops/mosca_zumbido.wav", "db": -16.0, "range": 900.0, "attenuation": 1.5},
 	"memoria_sino": {"file": "loops/memoria_sino.wav", "db": -9.0, "range": 620.0, "attenuation": 1.6},
 	"memoria_palha": {"file": "loops/memoria_palha.wav", "db": -8.0, "range": 620.0, "attenuation": 1.6},
+	"memoria_moeda": {"file": "loops/memoria_moeda.wav", "db": -9.0, "range": 620.0, "attenuation": 1.6},
+	"memoria_pano": {"file": "loops/memoria_pano.wav", "db": -8.0, "range": 620.0, "attenuation": 1.6},
 }
 
 const VOICES = {
@@ -153,6 +211,12 @@ const SPACES = {
 	"celeiro": {"room": 0.55, "wet": 0.15, "damping": 0.5, "predelay": 30.0},
 	"moinho": {"room": 0.65, "wet": 0.2, "damping": 0.45, "predelay": 40.0},
 	"eira": {"room": 0.45, "wet": 0.1, "damping": 0.6, "predelay": 20.0},
+	"praca": {"room": 0.5, "wet": 0.12, "damping": 0.55, "predelay": 22.0},
+	"barracas": {"room": 0.4, "wet": 0.09, "damping": 0.65, "predelay": 14.0},
+	"porao": {"room": 0.75, "wet": 0.26, "damping": 0.4, "predelay": 55.0},
+	"raiz": {"room": 0.6, "wet": 0.16, "damping": 0.5, "predelay": 30.0},
+	"aneis": {"room": 0.7, "wet": 0.22, "damping": 0.45, "predelay": 40.0},
+	"coracao": {"room": 0.8, "wet": 0.28, "damping": 0.4, "predelay": 60.0},
 }
 
 # Parte 3: uma entrada por região de scripts/parte3/level_campos.gd. "low_y" troca superfície e eco
@@ -163,6 +227,28 @@ const PART3_REGION_AUDIO = [
 	{"music": "campos", "ambience": "moinho", "surface": "terra", "space": "moinho", "low_y": 560.0, "low_surface": "palha", "low_space": "celeiro"},
 	{"music": "campos", "ambience": "campo", "surface": "palha", "space": "eira"},
 ]
+# Parte 4: uma entrada por sala/região de scripts/parte4/level_mercado.gd (mesma ordem de REGIONS).
+const PART4_REGION_AUDIO = [
+	{"music": "mercado", "ambience": "mercado", "surface": "pedra", "space": "praca"},
+	{"music": "mercado", "ambience": "mercado", "surface": "madeira", "space": "barracas"},
+	{"music": "mercado", "ambience": "porao", "surface": "umido", "space": "porao"},
+	{"music": "mercado", "ambience": "mercado", "surface": "pedra", "space": "praca"},
+	{"music": "mercado", "ambience": "mercado", "surface": "madeira", "space": "barracas", "low_y": 620.0, "low_surface": "umido", "low_space": "porao"},
+	{"music": "mercado", "ambience": "mercado", "surface": "pedra", "space": "praca"},
+]
+# Parte 5: uma entrada por sala/região de scripts/parte5/level_centro.gd.
+const PART5_REGION_AUDIO = [
+	{"music": "centro", "ambience": "centro", "surface": "micelio", "space": "raiz"},
+	{"music": "centro", "ambience": "centro", "surface": "micelio", "space": "aneis"},
+	{"music": "centro", "ambience": "centro", "surface": "micelio", "space": "aneis", "low_y": 620.0, "low_surface": "umido", "low_space": "caverna"},
+	{"music": "centro", "ambience": "centro", "surface": "terra", "space": "raiz"},
+	{"music": "centro", "ambience": "camara", "surface": "micelio", "space": "coracao"},
+	{"music": "centro", "ambience": "camara", "surface": "micelio", "space": "coracao"},
+]
+const PART5_TELLS = {"anel": "tell_anel", "esporos": "tell_esporos_sonho", "pintas": "tell_pintas", "raiz": "tell_raiz"}
+const PART5_STRIKES = {"anel": "anel_onda", "esporos": "esporos_soltos", "pintas": "pintas_caem", "raiz": "raiz_irrompe"}
+const PART4_TELLS = {"bote": "tell_bote", "isca": "tell_isca", "verrugas": "tell_verrugas", "nuvem": "tell_nuvem", "oferta": "tell_oferta"}
+const PART4_STRIKES = {"bote": "bote_golpe", "isca": "isca_planta", "verrugas": "verrugas_lanca", "nuvem": "nuvem_sopro", "oferta": "oferta_cai"}
 const PART3_TELLS = {"coro": "tell_coro", "chuva": "tell_chuva", "ceifa": "tell_ceifa", "salto": "tell_coro", "grande_coro": "tell_grande_coro"}
 const PART3_STRIKES = {"coro": "coro_onda", "chuva": "esporao_chuva", "ceifa": "ceifa_corte", "salto": "claviceps_pouso", "grande_coro": "grande_coro_explode"}
 
@@ -174,6 +260,12 @@ const MEMORY_LOOP = {
 	# Parte 3: o som combina com o objeto (palha, sino, madeira do moinho, voz no pão).
 	"c3_espantalho": "memoria_palha", "c3_espiga": "memoria_palha", "c3_saco": "memoria_palha",
 	"c3_sino": "memoria_sino", "c3_moinho": "memoria_madeira", "c3_pao": "memoria_sussurro",
+	# Parte 4: moedas e balança tilintam; pano de toldo e sacos farfalham; o jarro sussurra.
+	"c4_placa": "memoria_madeira", "c4_cesto": "memoria_pano", "c4_semente": "memoria_pano",
+	"c4_balanca": "memoria_moeda", "c4_jarro": "memoria_sussurro", "c4_moeda": "memoria_moeda",
+	# Parte 5: a seiva da Rede, a madeira dos anéis e a voz que se repete.
+	"c5_semente": "memoria_seiva", "c5_anel": "memoria_madeira", "c5_eco": "memoria_sussurro",
+	"c5_pacto": "memoria_pano", "c5_mapa": "memoria_pano", "c5_trono": "memoria_seiva",
 }
 
 const ENEMY_SOUNDS = {

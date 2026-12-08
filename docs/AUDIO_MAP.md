@@ -160,3 +160,26 @@ Os limites conhecidos desta entrega:
 - **Não verificado no motor.** A verificação foi por análise (afinação/acordes, clímax dos avisos, emendas dos loops, sincronia das camadas, loudness). Não houve audição humana nem execução no Godot neste ambiente.
 - **Arquivos `.import`.** Os `.import` dos novos áudios foram gerados pelo Godot e já estão versionados.
 - **WAVs legados.** `assets/ambience.wav`, `dash.wav`, `hit.wav`, `hurt.wav`, `lotus.wav`, `slash.wav` e `warning.wav` (gerados por `tools/generate_audio.py`) não são mais carregados, e podem ser removidos numa limpeza futura.
+
+## 6. Parte 4 · Antigo Mercado / Irmãs Amanita
+- **Música:** `mercado` (camada `mercado_perigo`) e combate `irmas` (camada de fase II). O combate é um dueto de vozes: Phalloides à esquerda, Pantherina à direita.
+- **Ambientes:** `mercado` (placas rangendo, sininhos) e `porao` (gotas).
+- **Passo e eco:** passo `passo_pedra`; ecos `praca`, `barracas` e `porao`.
+- **Avisos (Telegraph, clímax 1,36 s):** `tell_bote`, `tell_isca`, `tell_verrugas`, `tell_nuvem` e `tell_oferta`.
+- **Golpes:** `bote_golpe`, `isca_planta`, `verrugas_lanca`, `nuvem_sopro` e `oferta_cai`.
+- **Frutos:** `fruta_real` / `fruta_falsa`. As fungadas `fungada_doce` / `fungada_azeda` são a pista honesta, a 170 px.
+- **Fome do dash:** `fome_vazia` / `fome_saciada`.
+- **Coroa:** `coroa_ativa` / `coroa_reflete`; bênção `bencao_coroa`.
+- **Chefe:** `irmas_rugido`, `phalloides_dor`, `pantherina_dor`.
+- **Memórias:** loops `memoria_moeda` e `memoria_pano`.
+- **Geração:** `python tools/audio_gen/build.py parte4` (sfx/ambientes/loops) e `music`.
+
+## 7. Parte 5 · O Centro / Amanita
+- **Música:** `centro` (camada `centro_perigo`) e combate `amanita` (camada das fases II/III; coro com caixa de música levemente desafinada).
+- **Finais:** `final_bom` (maior, harpa e coro) e `final_ruim` (menor, sino seco).
+- **Ambientes:** `centro` (zumbido grave, cristais) e `camara` (batimento lento: a Rede respira). Passo `passo_micelio`; ecos `raiz`, `aneis` e `coracao`. Na fase III o espaço vira `caverna`, o "leve eco sonoro" da sinestesia.
+- **Avisos (Telegraph, clímax 1,36 s):** `tell_anel`, `tell_esporos`, `tell_pintas` e `tell_raiz`.
+- **Golpes:** `anel_onda`, `esporos_soltos`, `pintas_caem` e `raiz_irrompe`.
+- **Fala e Oxalis:** `amanita_canto` (entrada), `amanita_dor`, `amanita_fala` (bus Voice, uma por linha) e `fala_interrompida`. A Oxalis tem `oxalis_abre` e `bencao_oxalis`.
+- **Eco de input:** `eco_repete`, fora do Telegraph, porque não é aviso de ataque.
+- **Geração:** `python tools/audio_gen/build.py parte5` e `music`.

@@ -69,7 +69,7 @@ def main():
               'readability_review', 'art_presentation', 'motion_animation', 'motion_wood',
               'arm_swing', 'full_motion_cycle', 'run_cadence', 'sword_cut', 'resource_visibility',
               'stationary_prayer', 'save_lights', 'dash_ghost', 'boss_golden_lotus', 'intro_sequence', 'new_map_routes', 'map_projection', 'qa_environment_cohesion',
-              'boss_encounter', 'qa_soil_geometry', 'qa_boss_counterplay', 'menu_original', 'audio_director', 'parte3_campos']
+              'boss_encounter', 'qa_soil_geometry', 'qa_boss_counterplay', 'menu_original', 'audio_director', 'parte3_campos', 'parte4_mercado', 'parte5_centro']
     current_namespace = None
     for suite in suites:
         required = 'MushroomsNewMapRoutesQA' if suite == 'new_map_routes' else 'MushroomsStationaryPrayerQA'
