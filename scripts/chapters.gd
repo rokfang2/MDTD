@@ -57,9 +57,38 @@ const LIST = {
 		],
 		"travel_music": "campos",
 	},
+	4: {
+		"world": "res://scripts/parte4/world_mercado.gd",
+		"level": "res://scripts/parte4/level_mercado.gd",
+		"title": "Parte 4 · Antigo Mercado",
+		"start": Vector2(130, 506),
+		# Fases em salas: sala inicial (Main reconstrói o mundo a cada saída de sala).
+		"start_room": "portao",
+		"trail_region": "PORTÃO DO MERCADO",
+		"trail_subtitle": "ANTIGO MERCADO",
+		"arena_region": "ÁTRIO DAS IRMÃS",
+		"arena_subtitle": "PALADAR E OLFATO / QUARTO CONFRONTO",
+		"boss_name": "Phalloides & Pantherina, as Irmãs Amanita",
+		"boss_hp": 220,
+		"intro_notice": "",
+		"arena_notice": "AS IRMÃS AMANITA",
+		"reward": "coroa",
+		"victory_title": "O quarto fragmento",
+		"victory_text": "Coroa-de-Cristo adquirida. Use R para cobrir o druida de espinhos por 4 s: o próximo golpe recebido volta para quem bateu.\n\nO mercado está vazio de novo. Nas bancas, ninguém vende mais cogumelos. Quem começou a vendê-los?",
+		"victory_footer": "PARTE 4 CONCLUÍDA  ·  4 de 5 confrontos",
+		"victory_sound": "bencao_coroa",
+		"victory_color": "e8506a",
+		"retry_label": "Testar a Coroa · repetir luta",
+		"leaving_line": "Os espinhos da Coroa se fecham em volta do amuleto. Atrás do druida, as bancas vazias rangem ao vento.",
+		"arrival_lines": [
+			"A estrada dos lavradores termina num portão de pedra. Lá dentro, cheiro de fruta madura, forte demais para um mercado abandonado.",
+			"Confie no nariz. Nem tudo o que parece fruto é fruto.",
+		],
+		"travel_music": "mercado",
+	},
 }
 
-const ORDER = [1, 3]
+const ORDER = [1, 3, 4]
 
 static func has(id: int) -> bool:
 	return LIST.has(id)

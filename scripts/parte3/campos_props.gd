@@ -12,10 +12,13 @@ const OUT = Color("1a0f24")
 const MATERIALS = [
 	[Color("c08a4e"), Color("8a5a32"), Color("4a3024"), Color("3c2620"), Color("d6ac52")],   # celeiro: tábuas e palha
 	[Color("e0bc62"), Color("9c7a40"), Color("5a3a28"), Color("4a2e22"), Color("7d5a3e")],   # campo: restolho e terra arada
-	[Color("9a92a0"), Color("6e6878"), Color("4a3a40"), Color("3a2e36"), Color("b8b0bc")],   # moinho: pedras
+	[Color("a08a6c"), Color("6a4a32"), Color("5a3c2a"), Color("4a3024"), Color("8a765e")],   # moinho: calçamento sobre terra
 	[Color("d8b888"), Color("a88a62"), Color("6a4a36"), Color("58402e"), Color("c8c0b0")],   # eira: barro batido e lajes
 ]
 const WATER = [Color("5d7488"), Color("8fb0c0")]
+# Pedras do calçamento do moinho: tons quentes de arenito (nada de cinza frio).
+const COBBLES = [Color("9c8466"), Color("a8906e"), Color("8a7258"), Color("b49a76"), Color("94785a")]
+const COBBLE_EARTH = Color("5a3c2a")
 
 var mode = "trail"
 var level
@@ -99,7 +102,9 @@ func _ground_texture(rect: Rect2, region: int, left_top: float, right_top: float
 			var gx = ox + x
 			var n = _noise(gx, y)
 			var color: Color
-			if y < 2:
+			if region == 2 and (y < 10 or (y < 13 and _noise(gx, y + 50) % 3 == 0)):
+				color = _cobble(gx, y, pit)
+			elif y < 2:
 				color = m[0] if (region != 0 or (gx % 12) != 0) else m[1]
 				if ditch:
 					color = WATER[1] if (gx + y * 3) % 9 == 0 else WATER[0]
@@ -117,18 +122,53 @@ func _ground_texture(rect: Rect2, region: int, left_top: float, right_top: float
 					color = m[4].darkened(0.25)
 				elif region == 1 and y < 10 and gx % 6 == 0:
 					color = m[3].darkened(0.2)          # sulcos da lavoura
-				elif region == 2 and (gx + (y / 4) * 3) % 8 == 0:
-					color = m[3].darkened(0.3)          # juntas das pedras
+				elif region == 2 and n > 236:
+					color = COBBLES[n % COBBLES.size()].darkened(0.35)   # pedra solta enterrada
 				elif region == 3 and y < 8 and n > 200:
 					color = m[4]                        # lajes da eira
-				if pit and y < 12 and n > 180:
-					color = Color("2c3238")             # pedra úmida do poço
 				color = color.darkened(clampf((y - 10) / 80.0, 0, 0.45))
 			if (x == 0 and y < left_exposed + 2) or (x == w - 1 and y < right_exposed + 2):
 				color = OUT
 			image.set_pixel(x, y, color)
 	# Contorno superior escalonado: um pixel escuro acima da borda (estilo dos bordos da fase 1).
 	return ImageTexture.create_from_image(image)
+
+## Calçamento irregular: pedras arredondadas de tamanhos diferentes (células com centro
+## sorteado, como um mosaico), terra aparecendo entre elas e algumas falhas na borda.
+const COBBLE_CELL = Vector2i(7, 5)
+
+func _cobble_center(cx: int, cy: int) -> Vector2:
+	return Vector2(cx * COBBLE_CELL.x + 1 + _noise(cx, cy * 3 + 1) % (COBBLE_CELL.x - 2),
+		cy * COBBLE_CELL.y + 1 + _noise(cx * 5 + 2, cy) % (COBBLE_CELL.y - 2))
+
+func _cobble(gx: int, y: int, wet: bool) -> Color:
+	var cx = floori(float(gx) / COBBLE_CELL.x)
+	var cy = floori(float(y) / COBBLE_CELL.y)
+	var d1 = INF
+	var d2 = INF
+	var best = Vector2.ZERO
+	var best_cell = Vector2i.ZERO
+	for dx in [-1, 0, 1]:
+		for dy in [-1, 0, 1]:
+			var c = _cobble_center(cx + dx, cy + dy)
+			var d = (gx - c.x) * (gx - c.x) * 0.7 + (y - c.y) * (y - c.y) * 1.3
+			if d < d1:
+				d2 = d1
+				d1 = d
+				best = c
+				best_cell = Vector2i(cx + dx, cy + dy)
+			elif d < d2:
+				d2 = d
+	if sqrt(d2) - sqrt(d1) < 1.1 or (y == 0 and _noise(gx, 0) % 5 == 0):
+		return COBBLE_EARTH.darkened(0.25) if wet else COBBLE_EARTH
+	var stone: Color = COBBLES[_noise(best_cell.x, best_cell.y) % COBBLES.size()]
+	if wet:
+		stone = stone.darkened(0.35)
+	if gx < best.x and y < best.y:
+		stone = stone.lightened(0.12)
+	elif y > best.y:
+		stone = stone.darkened(0.15)
+	return stone.darkened(clampf((y - 3) / 30.0, 0, 0.3))
 
 # ------------------------------------------------------------------ plataformas
 func _put(image: Image, x: int, y: int, color: Color) -> void:
@@ -166,8 +206,8 @@ func _prop_image(kind: String, w: int, depth: int) -> Image:
 					_put(image, x, y, Color("6a4026"))     # amarrilhos
 			_rect(image, 0, 0, w, 1, straw_hi)
 		"viga", "passarela", "torre", "andaime", "sino":
-			var color = Color("8a8090") if kind == "andaime" else wood
-			var top_color = Color("b8b0bc") if kind == "andaime" else wood_hi
+			var color = Color("7a6450") if kind == "andaime" else wood
+			var top_color = Color("a48a6a") if kind == "andaime" else wood_hi
 			var thick = 4 if kind == "viga" else 3
 			var step = 30 if kind == "viga" else (w - 3)
 			var x = 2
@@ -255,8 +295,8 @@ func _draw_dynamic(canvas: Node2D) -> void:
 			canvas.draw_rect(Rect2(at.x + 8, top_y, 4, at.y - top_y), Color("6a4026"))
 			canvas.draw_rect(Rect2(at.x + w - 12, top_y, 4, at.y - top_y), Color("6a4026"))
 			canvas.draw_rect(Rect2(at.x - 8, top_y - 8, w + 16, 8), Color("4a3024"))
-			canvas.draw_rect(Rect2(at.x, at.y, w, 12), Color("8a8090"))
-			canvas.draw_rect(Rect2(at.x, at.y, w, 4), Color("b8b0bc"))
+			canvas.draw_rect(Rect2(at.x, at.y, w, 12), Color("7a6450"))
+			canvas.draw_rect(Rect2(at.x, at.y, w, 4), Color("a48a6a"))
 			canvas.draw_rect(Rect2(at.x, at.y + 12, w, 4), OUT)
 		else:
 			# Carroça de feno pendurada num cabo sobre a vala.
