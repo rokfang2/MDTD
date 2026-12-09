@@ -13,6 +13,10 @@ signal memory_found(id: String, text: String)
 signal reward_claimed
 signal toast(text: String)
 signal sound(name: String)
+signal speech(text: String)
+signal dash_gained
+signal guardian_fallen(x: float)   # chefe vencido numa arena sem recompensa na hora (capítulo 1)
+signal calendula_found
 
 var mode = "trail"
 # Fase conectável (capítulos em scripts/chapters.gd). A fase 1 usa os valores abaixo;
@@ -26,7 +30,7 @@ var boss_pain_cue = "cordyceps_dor"
 var memory_prompt = "E  ·  escutar a memória na seiva"
 var portal_prompt = "E  ·  entrar no ninho do Cordyceps"
 var map_title = "RAÍZES DO REINO  ·  Tab para voltar"
-var map_portal_label = "ninho"
+var map_portal_label = "próxima fase"
 var boss_dying_prompt = "O MICÉLIO SE DESFAZ"
 var boss_silence_text = "O GUARDIÃO SILENCIA  ·  aproxime-se da luz"
 # Desenhos de aviso específicos do Cordyceps (marca laranja e barras do pulso) na arena.
@@ -47,6 +51,8 @@ var clock = 0.0
 var shake = 0.0
 var enemies: Array = []
 var shots: Array = []
+# Respingos do cuspe ao acertar (4 quadros de impacto).
+var spit_hits: Array = []
 var hazards: Array = []
 var particles: Array = []
 var platforms: Array[Rect2] = []
@@ -59,8 +65,23 @@ var checkpoint_lit = false
 var room_id = "entrada"
 var use_rooms = true
 var room: Dictionary = {}
+var darkness_veil: ColorRect = null
+# Copas (fase 1): impulso da Rede. Sem a Calêndula, o vento empurra o druida para a esquerda
+# e, perto demais, a Rede toma o corpo dele e o leva de volta ao buraco.
+var rede_strength = 0.0
+var rede_controlling = false
+var dash_emitted = false
 var checkpoint_room = "entrada"
 var spawn_point = Vector2.ZERO
+# Arena: onde o druida e o chefe começam, e o fundo pintado opcional (recorte 1280x720 de uma cena).
+var arena_player_spawn = Vector2(220, 590)
+var arena_boss_x = 990.0
+var arena_bg = ""
+var arena_reward = true        # false: a recompensa não está na arena (a Calêndula fica nas Ruínas)
+var corpse_tex: Texture2D = null
+var calendula_frames: Array = []
+var ninho_corpse_x = -1.0      # Ninho calmo: onde ficou o corpo do Hospedeiro (x da sala)
+var arena_bg_region = Rect2()
 var has_spawn = false
 var spawn_facing = 1.0
 var spawn_vy = 0.0            # velocidade vertical de chegada (main passa a da saída)
@@ -71,11 +92,16 @@ var room_has_lotus = false
 var reward_ready = false
 var reward_position = Vector2(990,590)
 var pulse_time = 0.0
+var pulse_echo = 0.0      # segundo pulso da Rede (fase II do chefe 1)
 var flower = false
 var flower_cooldown = 0.0
 var prompt = ""
 var rng = RandomNumberGenerator.new()
 var camera_target = 640.0
+# Fator de zoom da câmera (teste): < 1 afasta a câmera e mostra mais mundo, com
+# personagens, lótus e plataformas menores na tela. Vale para o santuário e a
+# trilha da parte 1; as fases com outra câmera (partes 3 a 5) voltam para 1.0.
+var view_zoom = 0.8
 var camera_target_y = 360.0
 var enemy_art = PixelArt.actor(6)
 var branches: Array[Rect2] = []
@@ -119,6 +145,7 @@ var birth_lotus: Sprite2D
 var birth_light: Sprite2D
 var birth_druid: Sprite2D     # druida de frente subindo (só a parte acima do quadril)
 var birth_front: Sprite2D     # pétalas da frente, por cima do druida
+var lotus_mote_t = 0.0   # partículas da lótus depois do nascimento
 var birth_frames = {"broto": [], "abre": [], "brilho": [], "frente": []}
 const BIRTH_FRAME_COUNT = {"broto": 6, "abre": 9, "brilho": 3, "frente": 3}
 const BIRTH_GLOW_ORDER = [0, 1, 2, 1]   # o brilho pulsa e volta
@@ -126,7 +153,61 @@ const BIRTH_GLOW_FPS = 3.0              # quadros de brilho por segundo (menor =
 var fly_emitters: Dictionary = {}
 
 # Largura do mundo atual: a sala, na fase 1; o mapa linear, nas outras fases.
+func _zoom() -> float:
+	return view_zoom if mode == "sanctuary" or mode == "trail" else 1.0
+
+func _sx(x: float) -> float:
+	# Santuário: posição em pixels da imagem -> posição no mundo. A imagem é
+	# ampliada pelo zoom da câmera para continuar enchendo a tela na altura.
+	return x / _zoom()
+
+func _sanctuary_center_y() -> float:
+	# Centro da imagem do santuário no mundo: a linha do chão da imagem cai no y do chão.
+	return Sanctuary.GROUND.position.y - (Sanctuary.IMG_GROUND_Y - 360.0 + Sanctuary.BACKDROP_LIFT) / _zoom()
+
+## Altura que a pintura da sala cobre no mundo (topo, base), com a mesma conta do terrain.gd.
+# Luzes da sala escura: o druida, os cogumelos (pulsando de leve) e a lótus.
+func _update_darkness() -> void:
+	var cfg: Dictionary = room["dark"]
+	var origin = darkness_veil.position
+	var lights: Array[Vector4] = []
+	lights.append(Vector4(player.position.x - origin.x, player.position.y - 40.0 - origin.y, float(cfg.get("player_radius", 190.0)), 1.0))
+	if room_has_lotus:
+		lights.append(Vector4(room_lotus.x - origin.x, room_lotus.y - 40.0 - origin.y, 150.0, 0.9))
+	var i = 0
+	for at in cfg.get("lights", []):
+		if lights.size() >= 32:
+			break
+		var pulse = 0.85 + 0.15 * sin(clock * 1.7 + i * 1.3)
+		lights.append(Vector4(at.x - origin.x, at.y - origin.y, float(cfg.get("light_radius", 95.0)) * pulse, 0.8))
+		i += 1
+	var mat = darkness_veil.material as ShaderMaterial
+	var packed: Array[Vector4] = lights.duplicate()
+	while packed.size() < 32:
+		packed.append(Vector4.ZERO)
+	mat.set_shader_parameter("lights", packed)
+	mat.set_shader_parameter("count", lights.size())
+	mat.set_shader_parameter("darkness", float(cfg.get("darkness", 0.93)))
+
+func _painted_span() -> Vector2:
+	var tex = load(String(room["bg"])) as Texture2D
+	if tex == null:
+		return Vector2(-90, 810)
+	var room_width = float(room["width"])
+	var fit = maxf((room_width + 1280.0 / _zoom() - 1280.0) / tex.get_width(), 720.0 / _zoom() / tex.get_height())
+	var top = float(room["bg_top"]) if room.has("bg_top") else 360.0 - tex.get_height() * fit * 0.5
+	return Vector2(top, top + tex.get_height() * fit)
+
+func _cam_x(x: float) -> float:
+	var half = 640.0 / _zoom()
+	var width = _world_width()
+	if width <= half * 2.0:
+		return width * 0.5
+	return clampf(x, half, width - half)
+
 func _world_width() -> float:
+	if mode == "sanctuary":
+		return Sanctuary.IMG_WIDTH / _zoom()
 	if use_rooms:
 		if not room.is_empty():
 			return float(room["width"])
@@ -154,6 +235,7 @@ func _ready() -> void:
 	if mode == "trail":
 		var terrain = preload("res://scripts/terrain.gd").new()
 		terrain.mode = mode
+		terrain.view_zoom = _zoom()
 		terrain.Level = Level
 		if use_rooms:
 			room = Level.room(room_id)
@@ -187,15 +269,15 @@ func _ready() -> void:
 			backdrop.texture = backdrop_tex
 			# A imagem pode ser maior que a tela (ex.: 1672x941): reduz
 			# uniformemente até caber em 1280x720, mantendo o chão alinhado.
-			var fit = minf(1280.0 / backdrop_tex.get_width(), 720.0 / backdrop_tex.get_height())
-			backdrop.scale = Vector2.ONE * fit
-			backdrop.position = Vector2(640, 360 - Sanctuary.BACKDROP_LIFT)
+			var fit = 720.0 / backdrop_tex.get_height()
+			backdrop.scale = Vector2.ONE * fit / _zoom()
+			backdrop.position = Vector2(_sx(backdrop_tex.get_width() * fit / 2.0), _sanctuary_center_y())
 			backdrop.z_index = -5
 			# Teste: imagem já em 1280x720 com o enquadramento final: desenhada 1:1, sem embaçar.
 			backdrop.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			add_child(backdrop)
 		# Teste: o chão já faz parte da imagem do santuário; sem faixa de solo por cima.
-		platforms = [Sanctuary.GROUND]
+		platforms = [Rect2(_sx(Sanctuary.GROUND.position.x), Sanctuary.GROUND.position.y, Sanctuary.GROUND.size.x / _zoom(), Sanctuary.GROUND.size.y)]
 		# Teste: lótus dourada em pixel art (quadros já ampliados 3x, desenhados 1:1).
 		for kind in BIRTH_FRAME_COUNT:
 			for i in range(BIRTH_FRAME_COUNT[kind]):
@@ -204,7 +286,7 @@ func _ready() -> void:
 		birth_light.texture = _birth_light_texture()
 		birth_light.centered = false
 		birth_light.scale = Vector2(2.6, 1.2)
-		birth_light.position = Vector2(Sanctuary.LOTUS_POS.x - 64 * 2.6, BIRTH_LOTUS_BASE + 20 - 512 * 1.2)
+		birth_light.position = Vector2(_sx(Sanctuary.LOTUS_POS.x) - 64 * 2.6, BIRTH_LOTUS_BASE + 20 - 512 * 1.2)
 		var glow_mat = CanvasItemMaterial.new()
 		glow_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 		birth_light.material = glow_mat
@@ -243,34 +325,76 @@ func _ready() -> void:
 			# Imagem já no tamanho final (escala 1), reduzida fora do jogo com boa qualidade: sem embaçar.
 			var npc_scale = 1.0   # Teste: oradores em pixel já no tamanho final (mesma escala para os seis)
 			npc.scale = Vector2.ONE * npc_scale
-			npc.position = Vector2(float(data["x"]), 574 - npc_tex.get_height() * npc_scale / 2.0)
+			npc.position = Vector2(_sx(float(data["x"])), 574 - npc_tex.get_height() * npc_scale / 2.0)
 			npc.flip_h = bool(data["flip"])
 			npc.z_index = 5
 			add_child(npc)
-			sanctuary_npcs.append({"x": float(data["x"]), "line": String(data["line"]), "variant": int(data["variant"])})
+			sanctuary_npcs.append({"x": _sx(float(data["x"])), "line": String(data["line"]), "variant": int(data["variant"])})
 	else:
 		var terrain = preload("res://scripts/terrain.gd").new()
 		terrain.mode = mode
+		terrain.view_zoom = _zoom()
 		terrain.Level = Level
 		terrain.z_index = -5
+		if mode == "arena" and arena_bg != "":
+			terrain.arena_bg = load(arena_bg) as Texture2D
+			terrain.arena_bg_region = arena_bg_region
 		add_child(terrain)
 		platforms = [Rect2(-50, 590, 1380, 200), Rect2(-60, -500, 60, 1200), Rect2(1280, -500, 60, 1200)]
+	# Chão "oneway" (ex.: lajes do Formigueiro): piso para os inimigos, mas atravessável por baixo.
+	var thru: Array = room.get("oneway", []) if mode == "trail" else []
 	for rect in platforms + branches:
 		var ground = StaticBody2D.new()
-		ground.collision_layer = 4 if rect in branches else 1
+		var pass_under = rect in branches or rect in thru
+		ground.collision_layer = 4 if pass_under else 1
 		var shape = CollisionShape2D.new()
 		var box = RectangleShape2D.new()
 		box.size = rect.size
 		shape.shape = box
-		shape.one_way_collision = rect in branches
+		shape.one_way_collision = pass_under
 		shape.one_way_collision_margin = 5
 		ground.position = rect.get_center()
 		ground.add_child(shape)
 		add_child(ground)
+	# Rampas das salas pintadas: cada trecho [a, b] vira um bloco inclinado até bem abaixo da tela.
+	if mode == "trail" and not room.is_empty():
+		for seg in room.get("slopes", []):
+			var a: Vector2 = seg[0]
+			var b: Vector2 = seg[1]
+			var bottom = maxf(a.y, b.y) + 400.0
+			var slope = StaticBody2D.new()
+			slope.collision_layer = 1
+			var poly = CollisionPolygon2D.new()
+			poly.polygon = PackedVector2Array([a, b, Vector2(b.x, bottom), Vector2(a.x, bottom)])
+			slope.add_child(poly)
+			add_child(slope)
+		# Sólidos de forma livre (ex.: lajes com rampa no Formigueiro): polígonos fechados.
+		for pts in room.get("solids", []):
+			var solid = StaticBody2D.new()
+			solid.collision_layer = 1
+			var shape_poly = CollisionPolygon2D.new()
+			shape_poly.polygon = PackedVector2Array(pts)
+			solid.add_child(shape_poly)
+			add_child(solid)
+		# Sala escura: um véu por cima de tudo (menos do HUD) com furos de luz.
+		if room.has("dark"):
+			var veil_rect: Rect2 = room["dark"]["rect"]
+			darkness_veil = ColorRect.new()
+			darkness_veil.position = veil_rect.position
+			darkness_veil.size = veil_rect.size
+			darkness_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			darkness_veil.z_index = 20
+			var mat = ShaderMaterial.new()
+			mat.shader = preload("res://scripts/escuridao.gdshader")
+			darkness_veil.material = mat
+			add_child(darkness_veil)
 	player = Druid.new()
 	if mode == "sanctuary":
-		player.min_x = Sanctuary.LAKE_EDGE_X
+		player.min_x = _sx(Sanctuary.LAKE_EDGE_X)
 	player.z_index = 10
+	# Escadas íngremes pintadas (ex.: a escada da entrada das Ruínas) andam como rampa.
+	if mode == "trail" and room.has("max_slope"):
+		player.floor_max_angle = deg_to_rad(float(room["max_slope"]))
 	player.has_fragment = flower
 	if mode == "trail":
 		# Transição de sala: o druida entra no ponto da saída; senão, no checkpoint.
@@ -283,12 +407,13 @@ func _ready() -> void:
 			player.velocity = Vector2(0, spawn_vy)
 			exit_grace = 0.8
 	elif mode == "sanctuary":
-		player.position = Sanctuary.SPAWN
+		player.position = Vector2(_sx(Sanctuary.SPAWN.x), Sanctuary.SPAWN.y)
 		if birth_t >= 0.0:
 			respawn_hold = true
 			player.enabled = false
 	else:
-		player.position = Vector2(220, 590)
+		player.position = arena_player_spawn
+		player.facing = signf(arena_boss_x - arena_player_spawn.x)
 	if mode == "trail" and checkpoint_lit and (not use_rooms or checkpoint_room == room_id):
 		# Renascimento (ou Continuar): a lótus guardada no ponto se abre.
 		# Só na sala do checkpoint — noutra sala o ponto não está aqui.
@@ -312,12 +437,17 @@ func _ready() -> void:
 	camera = Camera2D.new()
 	camera.position = Vector2(640, 360)
 	camera.position_smoothing_enabled = false
+	camera.zoom = Vector2.ONE * _zoom()
 	add_child(camera)
-	camera_target = clampf(player.position.x, 640, _world_width() - 640) if mode == "trail" else 640.0
+	camera_target = _cam_x(player.position.x) if mode == "trail" or mode == "sanctuary" else 640.0
+	if mode == "sanctuary":
+		# A imagem ampliada em volta do chão: a câmera enquadra a imagem inteira.
+		camera_target_y = _sanctuary_center_y()
+		camera.position.y = camera_target_y
 	camera.position.x = camera_target
 	if mode == "arena":
 		boss = boss_script.new()
-		boss.position = Vector2(990, 590)
+		boss.position = Vector2(arena_boss_x, 590)
 		boss.player = player
 		boss.active = true
 		boss.cue.connect(func(message): toast.emit(message))
@@ -418,6 +548,8 @@ func _physics_process(dt: float) -> void:
 		sound.emit("mapa_abrir" if map_open else "mapa_fechar")
 	if audio != null:
 		audio.set_sensory(player.inverted > 0, player.numb > 0)
+	if darkness_veil != null:
+		_update_darkness()
 	player.visible = not map_open and not respawn_hold
 	player.set_physics_process(not map_open)
 	if map_open:
@@ -429,15 +561,33 @@ func _physics_process(dt: float) -> void:
 	lavanda_cooldown = maxf(0, lavanda_cooldown - dt)
 	coroa_cooldown = maxf(0, coroa_cooldown - dt)
 	pulse_time = maxf(0,pulse_time-dt)
+	if pulse_echo > 0:
+		pulse_echo -= dt
+		if pulse_echo <= 0 and boss != null and boss.active:
+			pulse_time = 0.65
+			if player.is_on_floor() and player.invulnerable <= 0:
+				player.inverted = 2.0
+				sound.emit("controles_invertidos")
+			else:
+				sound.emit("pulso_evitado")
 	_tick_lotus(dt)
 	shake = maxf(0, shake - dt * 25)
-	var desired_x = clampf(player.position.x + player.facing * 65, 640, _world_width() - 640) if mode == "trail" else 640.0
+	var desired_x = _cam_x(player.position.x + player.facing * 65) if mode == "trail" or mode == "sanctuary" else 640.0
 	camera_target = lerpf(camera_target, desired_x, 1.0 - exp(-7.0 * dt))
 	if mode == "trail":
 		# Zona neutra: a câmera acompanha a descida para as galerias sem
 		# subir e descer a cada passada ou salto dentro da mesma plataforma.
 		var desired_y = clampf(camera_target_y, player.position.y - 210, player.position.y + 180)
+		if _zoom() < 1.0:
+			# Câmera afastada: o druida fica no terço de baixo da tela e o solo
+			# não toma a metade de baixo (mostra mais o fundo da sala).
+			desired_y = clampf(camera_target_y, player.position.y - 260, player.position.y - 150)
 		desired_y = clampf(desired_y,360,480)
+		if bool(room.get("painted", false)):
+			# Cena pintada: a câmera segue o druida, mas nunca mostra além da pintura.
+			var span = _painted_span()
+			desired_y = clampf(camera_target_y, player.position.y - 260, player.position.y - 120)
+			desired_y = clampf(desired_y, span.x + 450.0, maxf(span.x + 450.0, span.y - 450.0))
 		camera_target_y = lerpf(camera_target_y,desired_y,1.0-exp(-5.0*dt))
 	camera.position = Vector2(roundf(camera_target / 2) * 2, roundf(camera_target_y / 2) * 2)
 	camera.offset = (Vector2(sin(clock * 101), cos(clock * 87)) * minf(shake, 5)).snapped(Vector2(2, 2))
@@ -471,12 +621,13 @@ func _tick_sanctuary(dt: float) -> void:
 		_tick_birth(dt)
 		return
 	if birth_lotus:
-		_show_birth_glow(clock)   # depois do nascimento a lótus fica aberta, brilhando
+		_show_lotus_open()
+		_lotus_motes(dt)
 	# O lago fecha o lado esquerdo: o druida para na margem.
-	player.position.x = clampf(player.position.x, Sanctuary.LAKE_EDGE_X, 1255)
-	if player.position.x <= Sanctuary.LAKE_EDGE_X and player.velocity.x < 0:
+	player.position.x = clampf(player.position.x, _sx(Sanctuary.LAKE_EDGE_X), _sx(Sanctuary.RIGHT_X))
+	if player.position.x <= _sx(Sanctuary.LAKE_EDGE_X) and player.velocity.x < 0:
 		player.velocity.x = 0.0   # parou na margem: sem correr contra parede invisível
-	if player.position.x < Sanctuary.LAKE_EDGE_X + 20 and player.is_on_floor():
+	if player.position.x < _sx(Sanctuary.LAKE_EDGE_X) + 20 and player.is_on_floor():
 		prompt = "E  ·  contemplar as águas"
 		if Input.is_action_just_pressed("interact") and player.enabled:
 			toast.emit(Sanctuary.LAKE_LINE)
@@ -487,7 +638,7 @@ func _tick_sanctuary(dt: float) -> void:
 			if Input.is_action_just_pressed("interact") and player.enabled:
 				toast.emit(String(npc["line"]))
 			return
-	if player.position.x >= Sanctuary.EXIT_X:
+	if player.position.x >= _sx(Sanctuary.EXIT_X):
 		prompt = "E  ·  seguir para a trilha"
 		if Input.is_action_just_pressed("interact") and player.enabled:
 			entered_trail.emit()
@@ -524,18 +675,19 @@ func _tick_birth(dt: float) -> void:
 		var h = roundf(birth_druid.texture.get_height() * rise / 3.0) * 3.0
 		birth_druid.visible = not out and h > 0.0
 		birth_druid.region_rect = Rect2(0, 0, w, h)
-		birth_druid.position = Vector2(Sanctuary.LOTUS_POS.x - roundf(w / 6.0) * 3.0, birth_lotus.position.y + BIRTH_FRONT_ROW * 3 - h)
+		birth_druid.position = Vector2(_sx(Sanctuary.LOTUS_POS.x) - roundf(w / 6.0) * 3.0, birth_lotus.position.y + BIRTH_FRONT_ROW * 3 - h)
 		birth_front.visible = not out
 		birth_front.texture = birth_frames["frente"][k]
 		birth_front.position = birth_lotus.position
 		if out and respawn_hold:
 			# Ele sai da flor: vira o druida jogável, de pé na frente dela.
 			respawn_hold = false
-			burst(Vector2(Sanctuary.LOTUS_POS.x, BIRTH_LOTUS_BASE - 60), Color("ffdfa0"), 18)
+			burst(Vector2(_sx(Sanctuary.LOTUS_POS.x), BIRTH_LOTUS_BASE - 60), Color("ffdfa0"), 18)
 			sound.emit("lotus_renascimento")
 		player.modulate.a = clampf((g - BIRTH_STEP_OUT) / 0.25, 0.0, 1.0)
 	elif t < t_close + BIRTH_CLOSE:
-		_show_birth_glow(t)
+		_show_lotus_open()   # a luz some e a lótus para de brilhar: fica só aberta
+		_lotus_motes(dt)
 		birth_druid.visible = false
 		birth_front.visible = false
 		player.modulate.a = 1.0
@@ -544,6 +696,18 @@ func _tick_birth(dt: float) -> void:
 		player.modulate.a = 1.0
 		player.enabled = true
 		birth_t = -1.0
+
+func _show_lotus_open() -> void:
+	# Depois do nascimento: lótus aberta, sem brilho (o brilho chamava atenção demais).
+	_show_birth_frame(birth_frames["abre"][birth_frames["abre"].size() - 1])
+
+func _lotus_motes(dt: float) -> void:
+	# Partículas douradas subindo devagar da lótus aberta.
+	lotus_mote_t += dt
+	while lotus_mote_t >= 0.3:
+		lotus_mote_t -= 0.3
+		var at = Vector2(_sx(Sanctuary.LOTUS_POS.x) + rng.randf_range(-36, 36), BIRTH_LOTUS_BASE - rng.randf_range(20, 50))
+		particles.append({"pos": at, "vel": Vector2(rng.randf_range(-12, 12), rng.randf_range(-75, -50)), "life": rng.randf_range(1.0, 1.6), "color": Color("ffdf8a")})
 
 func _show_birth_glow(time: float) -> int:
 	# Lótus aberta pulsando; devolve o quadro usado (para as pétalas da frente acompanharem).
@@ -554,7 +718,7 @@ func _show_birth_glow(time: float) -> int:
 func _show_birth_frame(texture: Texture2D) -> void:
 	# Base da flor no chão, centrada no ponto da lótus.
 	birth_lotus.texture = texture
-	birth_lotus.position = Vector2(Sanctuary.LOTUS_POS.x - texture.get_width() / 2.0, BIRTH_LOTUS_BASE - texture.get_height() + 3)
+	birth_lotus.position = Vector2(_sx(Sanctuary.LOTUS_POS.x) - texture.get_width() / 2.0, BIRTH_LOTUS_BASE - texture.get_height() + 3)
 
 func _birth_light_texture() -> Texture2D:
 	# Coluna de luz quente: forte no meio e embaixo, some nas bordas e no alto.
@@ -576,8 +740,20 @@ func _tick_trail(dt: float) -> void:
 	if _tick_prayer(dt):
 		return
 	if use_rooms:
+		if room.has("rede"):
+			_tick_rede(room["rede"], dt)
+		if room.has("dash_at") and flower and not player.can_dash and not dash_emitted and player.position.x >= float(room["dash_at"]):
+			dash_emitted = true
+			dash_gained.emit()
+		if room.has("calendula") and not flower and player.position.distance_to(room["calendula"]) < 90:
+			prompt = "E  ·  colher a Calêndula"
+			if Input.is_action_just_pressed("interact") and player.enabled and player.is_on_floor():
+				flower = true
+				player.has_fragment = true
+				burst(Vector2(room["calendula"]) + Vector2(0, -40), Color("ffb35c"), 30)
+				calendula_found.emit()
 		if room_has_lotus and player.position.distance_to(room_lotus) < 90 and not respawn_hold:
-			prompt = "E  ·  ajoelhar na luz, orar e salvar"
+			prompt = "E  ·  fazer a lótus brotar e salvar"
 			if Input.is_action_just_pressed("interact") and player.enabled and player.is_on_floor():
 				activate_lotus(room_lotus)
 		for item in room["memories"]:
@@ -616,10 +792,16 @@ func _tick_trail(dt: float) -> void:
 				if e["trigger"] == "zone" and e["zone"].has_point(player.position):
 					_exit_room(e)
 					return
+				# Porta: só entra apertando E dentro da zona (ex.: a escada da ruína no meio do caminho do Bosque).
+				if e["trigger"] == "door" and e["zone"].has_point(player.position):
+					prompt = String(e.get("prompt", "E  ·  entrar"))
+					if Input.is_action_just_pressed("interact") and player.is_on_floor():
+						_exit_room(e)
+						return
 		return
 	for at in Level.LOTUSES:
 		if player.position.distance_to(at) < 90 and not respawn_hold:
-			prompt = "E  ·  ajoelhar na luz, orar e salvar"
+			prompt = "E  ·  fazer a lótus brotar e salvar"
 			if Input.is_action_just_pressed("interact") and player.enabled and player.is_on_floor():
 				activate_lotus(at)
 	for item in Level.MEMORIES:
@@ -672,6 +854,15 @@ func _tick_prayer(dt: float) -> bool:
 func activate_lotus(at: Vector2 = Vector2(700,450)) -> void:
 	if praying or not player.enabled or not player.is_on_floor():
 		return
+	# Salvar não ajoelha: a lótus brota na hora e o progresso é salvo. Só o altar dourado
+	# do chefe (arena) mantém a oração.
+	if mode != "arena":
+		if lotus_state == "opening" and lotus_at == at:
+			return
+		if audio != null:
+			audio.play("lotus_plantar")
+		_complete_lotus(at)
+		return
 	prayer_at = at
 	prayer_elapsed = 0
 	praying = true
@@ -699,11 +890,12 @@ func _complete_lotus(at: Vector2) -> void:
 	checkpoint_lit = true
 	checkpoint = at
 	player.hp = 5
-	lotus_state = "closed"   # orar sempre deixa a lótus branca fechada, mesmo ao reafirmar
+	# A lótus dourada brota: broto e abertura.
+	lotus_state = "opening"
 	lotus_at = at
 	lotus_timer = 0.0
 	checkpoint_activated.emit(checkpoint)
-	toast.emit("ORAÇÃO CONCLUÍDA  ·  progresso salvo")
+	toast.emit("A LÓTUS BROTOU  ·  progresso salvo")
 	sound.emit("lotus_reafirmado" if revisit else "lotus_salvo")
 	_refresh_lotus_audio()
 	burst(at + Vector2(0,-31), Color("ffdfa0"), 30)
@@ -780,7 +972,7 @@ func _tick_enemies(dt: float) -> void:
 			enemy.timer = 0.3
 			_enemy_audio(enemy, "strike")
 			if enemy.kind == "spitter":
-				shots.append({"pos":Vector2(enemy.x+enemy.direction*50,enemy.y-40),"vel":Vector2(enemy.direction*240,0),"life":2.4,"radius":10.0})
+				shots.append({"pos":Vector2(enemy.x+enemy.direction*95,enemy.y-46),"vel":Vector2(enemy.direction*240,0),"life":2.4,"radius":10.0})
 		elif enemy.state == "strike":
 			if flying:
 				var next = before.move_toward(enemy.aim,dt*390)
@@ -857,6 +1049,19 @@ func _on_slash(origin: Vector2, direction: float) -> void:
 
 ## Golpe no chefe. Fases com chefe de outra forma (ex.: duas irmãs) sobrescrevem.
 func _slash_boss(origin: Vector2, direction: float) -> void:
+	if boss.has_method("body_rect"):
+		# Chefe grande: o golpe acerta se o alcance da lâmina toca o corpo.
+		var body: Rect2 = boss.body_rect()
+		var reach = Rect2(origin.x - (Druid.SLASH_REACH if direction < 0 else 0.0), origin.y - 70, Druid.SLASH_REACH, 140)
+		if reach.intersects(body):
+			boss.receive_hit(12)
+			burst(origin + Vector2(direction * 70, 0), Color("e0ffc0"), 12)
+			sound.emit("golpe_pesado")
+			if boss.hp > 0 and int(boss.hp / 12.0) % 3 == 0:
+				sound.emit(boss_pain_cue)
+			shake = 3
+			_on_hit_landed()
+		return
 	var diff = boss.position + Vector2(0, -70) - origin
 	# A silhueta larga do guardião projeta76px além do centro do alvo.
 	if absf(diff.y) < 110 and diff.x * direction > 0 and diff.x * direction < Druid.SLASH_REACH + 76:
@@ -876,6 +1081,8 @@ func _on_hit_landed() -> void:
 
 ## Contato com o corpo do chefe. Fases com chefe de outra forma sobrescrevem.
 func _boss_touches_player() -> bool:
+	if boss.has_method("body_rect"):
+		return boss.active and boss.state != "phase_shift" and boss.body_rect().grow(-20).has_point(player.position + Vector2(0, -38))
 	return boss.active and boss.state != "phase_shift" and player.position.distance_to(boss.position + Vector2(0, -50)) < 80
 
 func _boss_attack(kind: String, target: Vector2, phase: int) -> void:
@@ -885,13 +1092,25 @@ func _boss_attack(kind: String, target: Vector2, phase: int) -> void:
 		"roots":
 			hazards.append({"x": clampf(target.x, 80, 1170), "delay": 0.08, "life": 0.5, "width": 85.0, "hit": false})
 			if phase == 2:
-				hazards.append({"x": clampf(target.x - 180, 80, 1170), "delay": 0.55, "life": 0.5, "width": 65.0, "hit": false})
+				# Fileira de raízes: brotam do chefe até além do druida, uma atrás da outra.
+				var row_side = signf(target.x - boss.position.x)
+				if row_side == 0:
+					row_side = 1
+				for k in range(5):
+					var x = boss.position.x + row_side * (190 + k * 150)
+					if x > 60 and x < 1220:
+						hazards.append({"x": x, "delay": 0.35 + k * 0.2, "life": 0.45, "width": 60.0, "hit": false})
 		"spores":
 			var count = 3 if phase == 1 else 5
 			var side = signf(target.x-boss.position.x)
 			if side == 0:
 				side = 1 if boss.sprite.flip_h else -1
-			var start = boss.position + Vector2(side*95,-110)
+			var start = boss.position + (Vector2(side*40,-200) if boss.has_method("body_rect") else Vector2(side*95,-110))
+			if phase == 2 and boss.has_method("body_rect"):
+				# Chuva de esporos: caem do teto em volta do druida.
+				for k in range(4):
+					var rx = clampf(target.x + (k - 1.5) * 140 + randf_range(-30, 30), 40, 1240)
+					shots.append({"pos": Vector2(rx, -40 - k * 70), "vel": Vector2(0, 300), "life": 4.0, "radius": 12.0})
 			for i in range(count):
 				var direction = (target + Vector2(0,-35)-start).normalized().rotated((i-(count-1)*0.5)*0.13)
 				shots.append({"pos": start, "vel": direction * (235 + phase * 25), "life": 5.5, "radius": 12.0})
@@ -905,6 +1124,21 @@ func _boss_attack(kind: String, target: Vector2, phase: int) -> void:
 				# Sem "pulso evitado": a recuperação do chefe já é visível.
 				sound.emit("pulso_evitado")
 			hazards.append({"x": clampf(target.x, 80, 1170), "delay": 0.7, "life": 0.38, "width": 100.0, "hit": false})
+			if phase == 2 and boss.has_method("body_rect"):
+				pulse_echo = 0.55   # pulso duplo: a Rede bate de novo logo depois
+		"bite":
+			# Mordida de perto: só pega quem ficou colado na frente do Hospedeiro.
+			if absf(player.position.x - target.x) < 130 and player.position.y > target.y - 170 and player.invulnerable <= 0:
+				player.take_damage(1, boss.position)
+			shake = 3
+		"quake":
+			# Pouso do salto: ondas de raízes dos dois lados (pule).
+			shake = 6
+			for side in [-1, 1]:
+				for k in range(2):
+					var x = target.x + side * (150 + k * 160)
+					if x > 40 and x < 1240:
+						hazards.append({"x": x, "delay": 0.05 + k * 0.2, "life": 0.4, "width": 70.0, "hit": false})
 	sound.emit(AudioCues.BOSS_STRIKES.get(kind, "fase_dois"))
 
 func _boss_tell(pattern: int, duration: float) -> void:
@@ -919,9 +1153,13 @@ func _tick_shots(dt: float) -> void:
 			player.take_damage(1, shot.pos)
 			player.numb = 1.7
 			shot.life = 0
+			spit_hits.append({"pos": shot.pos, "t": 0.0, "dir": signf(shot.vel.x)})
 			sound.emit("esporo_impacto")
 			sound.emit("dormencia_inicio")
 			# Sem texto: a dormência já aparece na linha de status do HUD.
+	for hit in spit_hits:
+		hit.t += dt
+	spit_hits = spit_hits.filter(func(h): return h.t < 0.32)
 	shots = shots.filter(func(s): return s.life > 0 and s.pos.x > -60 and s.pos.x < (_world_width() + 60 if mode == "trail" else 1340))
 
 func _tick_hazards(dt: float) -> void:
@@ -1007,9 +1245,11 @@ func _boss_death_started() -> void:
 	var side = signf(player.position.x-boss.position.x)
 	if side == 0:
 		side = -1
-	var reward_x = clampf(boss.position.x+side*260,140,1140)
-	if absf(reward_x-boss.position.x) < 220:
-		reward_x = clampf(boss.position.x-side*260,140,1140)
+	# O corpo do Hospedeiro é largo: a recompensa fica fora dele.
+	var gap = 330.0 if boss.has_method("body_rect") else 260.0
+	var reward_x = clampf(boss.position.x+side*gap,140,1140)
+	if absf(reward_x-boss.position.x) < gap - 40:
+		reward_x = clampf(boss.position.x-side*gap,140,1140)
 	reward_position = Vector2(reward_x,590)
 	shake = 5
 	toast.emit(boss_death_text)
@@ -1034,6 +1274,12 @@ func _boss_collapse_step(frame: int) -> void:
 
 func _boss_defeated() -> void:
 	player.hp = 5
+	if not arena_reward:
+		toast.emit(boss_silence_text)
+		if audio != null:
+			audio.boss_defeated()
+		guardian_fallen.emit(boss.position.x)
+		return
 	reward_ready = true
 	burst(reward_position+Vector2(0,-65),Color("ffc677"),24)
 	toast.emit(boss_silence_text)
@@ -1044,8 +1290,54 @@ func burst(at: Vector2, color: Color, amount: int) -> void:
 	for i in range(amount):
 		particles.append({"pos": at, "vel": Vector2(rng.randf_range(-150, 150), rng.randf_range(-210, 20)), "life": rng.randf_range(0.3, 1), "color": color})
 
+func _tick_rede(rede: Dictionary, dt: float) -> void:
+	if flower:
+		# Com a Calêndula o druida sente o próprio corpo: os fios só passam, fracos.
+		player.wind = 0.0
+		rede_strength = lerpf(rede_strength, 0.18, 1.0 - exp(-2.0 * dt))
+		queue_redraw()
+		return
+	var from = float(rede["wind_from"])
+	var turn = float(rede["turn_at"])
+	if rede_controlling:
+		player.wind = -140.0
+		rede_strength = lerpf(rede_strength, 1.0, 1.0 - exp(-4.0 * dt))
+	else:
+		var depth = clampf((player.position.x - from) / (turn - from), 0.0, 1.0)
+		player.wind = -270.0 * depth
+		rede_strength = lerpf(rede_strength, 0.25 + 0.75 * depth, 1.0 - exp(-4.0 * dt))
+		if player.position.x >= turn and player.enabled:
+			rede_controlling = true
+			player.controlled = true
+			player.controlled_axis = -1.0
+			player.dash_time = 0.0
+			speech.emit(String(rede["text"]))
+			sound.emit("dormencia_inicio")
+	queue_redraw()
+
+# Fios ciano e violeta da Rede correndo para a esquerda pela tela (o vento das copas).
+func _draw_rede() -> void:
+	if rede_strength < 0.02:
+		return
+	var half = Vector2(640, 360) / _zoom()
+	var view = Rect2(camera.position - half, half * 2)
+	var count = int(10 + 34 * rede_strength)
+	for i in range(count):
+		var seed_y = fmod(float(i) * 97.31, 1.0)
+		var speed = 520.0 + fmod(float(i) * 53.7, 380.0)
+		var length = 60.0 + fmod(float(i) * 31.3, 140.0)
+		var y = view.position.y + 60 + fmod(float(i) * 173.9, view.size.y - 120) + sin(clock * 2.0 + i) * 10.0
+		var x = view.end.x - fmod(clock * speed + float(i) * 211.0, view.size.x + length)
+		var color = Color("58d7dd") if i % 3 != 0 else Color("b48cff")
+		color.a = 0.25 + 0.5 * rede_strength * (0.6 + 0.4 * seed_y)
+		var p = Vector2(x, y).snapped(Vector2(4, 4))
+		draw_rect(Rect2(p, Vector2(length, 4).snapped(Vector2(4, 4))), color)
+		draw_rect(Rect2(p + Vector2(-8, 0), Vector2(8, 4)), Color(color.r, color.g, color.b, color.a * 1.4))
+
 func _draw() -> void:
 	if mode == "trail":
+		if room.has("rede"):
+			_draw_rede()
 		_draw_save_lights()
 		for memory in _room_memories():
 			if memory.id not in memories:
@@ -1060,11 +1352,10 @@ func _draw() -> void:
 				var p = portal_at + Vector2(0, -42) + Vector2(cos(i * PI / 7 + PI), sin(i * PI / 7 + PI)) * 52
 				draw_rect(Rect2(p.snapped(Vector2(4, 4)), Vector2(8, 12)), Color("58d7dd"))
 	elif mode == "sanctuary":
-		# Luz dourada da saída, à direita, e brilho sobre a lótus do nascimento.
+		# Luz dourada da saída, à direita. (A joia acesa sobre a lótus saiu: a lótus só solta partículas.)
 		for i in range(6):
-			var p = Vector2(Sanctuary.EXIT_X, 590 - 42) + Vector2(cos(i * PI / 5 + PI), sin(i * PI / 5 + PI)) * 40
+			var p = Vector2(_sx(Sanctuary.EXIT_X), 590 - 42) + Vector2(cos(i * PI / 5 + PI), sin(i * PI / 5 + PI)) * 40
 			draw_rect(Rect2(p.snapped(Vector2(4, 4)), Vector2(8, 12)), Color("ffd36a"))
-		_draw_pixel_gem(Sanctuary.LOTUS_POS + Vector2(0, -60), Color("ffeab0"))
 	else:
 		if cordyceps_tells and pulse_time > 0:
 			var reach = (1.0-pulse_time/0.65)*1350
@@ -1090,11 +1381,24 @@ func _draw() -> void:
 		if golden_lotus:
 			_draw_golden_lotus()
 	for shot in shots:
+		var spit = PixelArt.enemy_frame("cuspe", "voo", int(clock * 12.0) % 4)
+		if spit != null:
+			var head = shot.pos.snapped(Vector2(2, 2))
+			draw_set_transform(head, 0, Vector2(-1 if shot.vel.x > 0 else 1, 1))
+			draw_texture_rect(spit, Rect2(Vector2(-spit.get_height() * 0.5, -spit.get_height() * 0.5), spit.get_size()), false)
+			draw_set_transform(Vector2.ZERO)
+			continue
 		var at = shot.pos.snapped(Vector2(4, 4))
 		draw_rect(Rect2(at + Vector2(-12, -8), Vector2(24, 16)), Color("1c255f"))
 		draw_rect(Rect2(at + Vector2(-8, -12), Vector2(16, 24)), Color("1c255f"))
 		draw_rect(Rect2(at + Vector2(-8, -8), Vector2(16, 16)), Color("39d8ee"))
 		draw_rect(Rect2(at + Vector2(-4, -4), Vector2(8, 8)), Color("d6fff5"))
+	for hit in spit_hits:
+		var splash = PixelArt.enemy_frame("cuspe", "impacto", mini(3, int(hit.t / 0.08)))
+		if splash != null:
+			draw_set_transform(hit.pos.snapped(Vector2(2, 2)), 0, Vector2(-1 if hit.dir > 0 else 1, 1))
+			draw_texture_rect(splash, Rect2(-splash.get_size() * 0.5, splash.get_size()), false)
+			draw_set_transform(Vector2.ZERO)
 	for p in particles:
 		var color = p.color
 		color.a = clampf(p.life, 0, 1)
@@ -1104,9 +1408,36 @@ func _draw() -> void:
 		var pos = Vector2(fposmod(i * 137.0 + sin(clock * 0.3 + i) * 30, w), fposmod(i * 71.0 - clock * (5 + i % 4), 590))
 		draw_rect(Rect2(pos.snapped(Vector2(4, 4)), Vector2(4, 4)), Color(0.7, 1, 0.8, 0.18 + sin(clock + i) * 0.15))
 
+	if mode == "trail" and use_rooms:
+		_draw_room_items()
 	_draw_level_extras()
 	if mode == "trail" and map_open:
 		_draw_map()
+
+## Ninho calmo: o corpo do Hospedeiro. Ruínas: a Calêndula, logo depois da saída do Ninho.
+func _draw_room_items() -> void:
+	if room_id == "ninho" and ninho_corpse_x >= 0:
+		# Guardado na cena: uma textura só local é liberada antes do desenho e sai como quadrado branco.
+		if corpse_tex == null:
+			corpse_tex = load("res://assets/chefe/morte_5.png") as Texture2D
+		var corpse = corpse_tex
+		var k = 0.87890625   # a cena da sala é desenhada a 0,879 do tamanho da arena
+		var size = corpse.get_size() * k
+		draw_texture_rect(corpse, Rect2(Vector2(ninho_corpse_x - (318 - 165) * k, 628 - 322 * k), size), false)
+	if room.has("calendula") and not flower:
+		var at: Vector2 = room["calendula"]
+		var ray = PixelArt.light_ray(1)
+		draw_texture_rect(ray, PixelArt.light_ray_rect(1, at), false, Color(1.0, 0.8, 0.45, 0.45 + sin(clock * 1.6) * 0.06))
+		# A Calêndula (MDTD/art/flowers/calendula_sprites): 6 quadros dela parada, brilhando.
+		if calendula_frames.is_empty():
+			for i in range(6):
+				calendula_frames.append(load("res://assets/textures/calendula/calendula_%d.png" % i))
+		var tex: Texture2D = calendula_frames[int(clock * 6.0) % calendula_frames.size()]
+		var size2 = tex.get_size()
+		draw_texture_rect(tex, Rect2(Vector2(roundf(at.x - size2.x / 2.0), at.y - size2.y + 4), size2), false)
+		for i in range(5):
+			var p = at + Vector2(sin(clock + i * 2) * 34, -30 - fposmod(clock * 14 + i * 19, 70))
+			draw_rect(Rect2(p.snapped(Vector2(4, 4)), Vector2(4, 4)), Color(1.0, 0.7, 0.3))
 
 ## Ganchos para fases que estendem este script.
 func _draw_level_extras() -> void:
@@ -1117,6 +1448,8 @@ func _draw_memory(memory: Dictionary) -> void:
 	_draw_pixel_gem(p, Color("ffe4a4"))
 
 func _draw_enemy(enemy: Dictionary) -> void:
+	if _draw_enemy_sheet(enemy):
+		return
 	var frame = int(enemy.t*(12 if enemy.kind == "fly" else 9))%4 if enemy.moving or enemy.kind == "fly" else 0
 	var texture = PixelArt.insect(enemy.kind == "fly",frame,enemy.kind == "spitter")
 	var at = Vector2(enemy.x,enemy.y).snapped(Vector2(2,2))
@@ -1126,17 +1459,57 @@ func _draw_enemy(enemy: Dictionary) -> void:
 	if enemy.state == "tell":
 		_draw_pixel_gem(at+Vector2(0,-144),Color("ffbd72"))
 
+# Inimigo com folha nova: andar/voar em ciclo de 6; o aviso ("tell") e o golpe usam a linha de ataque.
+func _draw_enemy_sheet(enemy: Dictionary) -> bool:
+	var sheet = String(PixelArt.ENEMY_SHEETS.get(enemy.kind, ""))
+	if sheet == "":
+		return false
+	var move = "voar" if enemy.kind == "fly" else "andar"
+	var base = PixelArt.enemy_frame(sheet, move, 0)
+	if base == null:
+		return false
+	var anim = move
+	var frame = int(enemy.t * 10.0) % 6 if enemy.moving or enemy.kind == "fly" else 0
+	if enemy.state == "tell":
+		anim = "ataque"
+		frame = int(clampf((0.65 - enemy.timer) / 0.65, 0.0, 0.999) * 3.0)
+	elif enemy.state == "strike":
+		anim = "ataque"
+		frame = 3 + int(clampf((0.3 - enemy.timer) / 0.3, 0.0, 0.999) * 2.0)
+	elif enemy.state == "recover" and enemy.timer > 0.85:
+		anim = "ataque"
+		frame = 5
+	var texture = PixelArt.enemy_frame(sheet, anim, frame)
+	if texture == null:
+		texture = base
+	var at = Vector2(enemy.x, enemy.y).snapped(Vector2(2, 2))
+	# Âncora: a traseira (borda direita do quadro) fica fixa, assim o golpe e o cuspe crescem para a frente.
+	var rect = Rect2(Vector2(base.get_width() * 0.5 - texture.get_width(), -texture.get_height()), texture.get_size())
+	draw_set_transform(at, 0, Vector2(-1 if enemy.direction > 0 else 1, 1))
+	draw_texture_rect(texture, rect, false, Color("fff4cd") if enemy.flash > 0 else Color.WHITE)
+	draw_set_transform(Vector2.ZERO)
+	return true
+
 func _draw_map() -> void:
 	var left = camera.position.x - 580
 	var top = camera.position.y - 260
 	draw_rect(Rect2(left,top,1160,420),Color("120a28"))
 	draw_string(ThemeDB.fallback_font,Vector2(left+20,top+27),map_title,HORIZONTAL_ALIGNMENT_LEFT,-1,20,Color("f4e8ca"))
 	if use_rooms:
-		var origin = Vector2(left+20,top+60)
+		var visible = _map_rooms()
+		# Centraliza o desenho das salas no painel.
+		var bounds = Rect2(Level.room(visible[0])["map_rect"])
+		for id in visible:
+			bounds = bounds.merge(Rect2(Level.room(id)["map_rect"]))
+		var origin = Vector2(left + 580 - bounds.get_center().x, top + 60 - bounds.position.y)
 		# Conexões entre salas (uma linha por par).
 		var drawn: Array = []
 		for r in Level.ROOMS:
+			if String(r["id"]) not in visible:
+				continue
 			for e in r["exits"]:
+				if String(e["to"]).begins_with("@"):
+					continue
 				var pair = [String(r["id"]), String(e["to"])]
 				pair.sort()
 				var key = pair[0] + "|" + pair[1]
@@ -1145,6 +1518,8 @@ func _draw_map() -> void:
 				drawn.append(key)
 				draw_line(_map_room_center(origin, String(r["id"])), _map_room_center(origin, String(e["to"])), Color("6aab22"), 3)
 		for r in Level.ROOMS:
+			if String(r["id"]) not in visible:
+				continue
 			var box = _map_room_box(origin, String(r["id"]))
 			var here = String(r["id"]) == room_id
 			draw_rect(box, Color("1d2f1d") if here else Color("14202a"))
@@ -1155,6 +1530,10 @@ func _draw_map() -> void:
 					_draw_map_marker(_map_room_point(origin, String(r["id"]), m["pos"]), Color("ff78e7"), 4)
 			if r["lotus"] != null:
 				_draw_map_marker(_map_room_point(origin, String(r["id"]), r["lotus"]), Color("ffeab0"), 5)
+			# Saída que leva à próxima fase (o poço das Ruínas): marcador branco no lugar dela.
+			for e in r["exits"]:
+				if String(e["to"]) == "@proxima_fase":
+					_draw_map_marker(_map_room_point(origin, String(r["id"]), Rect2(e["zone"]).get_center()), Color("f4e8ca"), 6)
 			if bool(r.get("portal", false)):
 				_draw_map_marker(_map_room_point(origin, String(r["id"]), Vector2(float(r["width"]) - 66.0, 506.0)), Color("f4e8ca"), 6)
 		_draw_map_marker(_map_room_point(origin, room_id, player.position), Color("24d9e2"), 6)
@@ -1176,6 +1555,18 @@ func _draw_map() -> void:
 		_draw_map_marker(map_point(Vector2(Level.PORTAL_X,Level.PORTAL_Y)),Color("f4e8ca"),6)
 		_draw_map_marker(map_point(player.position),Color("24d9e2"),6)
 	draw_string(ThemeDB.fallback_font,Vector2(left+20,top+389),"CIANO  você     DOURADO  luz de oração     ROSA  memória     BRANCO  " + map_portal_label,HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color("bac5bd"))
+
+## Salas do mapa: só as que se alcançam a partir da primeira (as antigas, fora do caminho, somem).
+func _map_rooms() -> Array:
+	var seen: Array = [String(Level.ROOMS[0]["id"])]
+	var i = 0
+	while i < seen.size():
+		for e in Level.room(seen[i])["exits"]:
+			var to = String(e["to"])
+			if not to.begins_with("@") and to not in seen:
+				seen.append(to)
+		i += 1
+	return seen
 
 func _map_room_box(origin: Vector2, id: String) -> Rect2:
 	var r = Level.room(id)
@@ -1262,19 +1653,35 @@ func _draw_golden_lotus() -> void:
 		var p = reward_position + Vector2(sin(clock + i * 2) * 40, -32 - fposmod(clock * 14 + i * 19, 64))
 		draw_rect(Rect2(p.snapped(Vector2(4, 4)), Vector2(4, 4)), Color(1.0, 0.85, 0.42, grow))
 
+func _golden_frames(kind: String) -> Array:
+	# Mesmos quadros da lótus dourada do santuário (já ampliados 3x), carregados sob demanda.
+	if birth_frames[kind].is_empty():
+		for i in range(BIRTH_FRAME_COUNT[kind]):
+			birth_frames[kind].append(load("res://assets/textures/lotus/dourada_%s_%d.png" % [kind, i]))
+	return birth_frames[kind]
+
 func _draw_white_lotus() -> void:
-	var texture = PixelArt.white_lotus(lotus_frame())
+	# Ponto de salvar: a lótus DOURADA brota (broto -> abertura) e fica aberta.
+	var sprouts = _golden_frames("broto")
+	var opens = _golden_frames("abre")
+	var texture: Texture2D = opens[opens.size() - 1]
 	var tint = Color.WHITE
-	var rise = 0.0
 	if lotus_state == "closed":
-		var grow = clampf(lotus_timer / LOTUS_FORM_TIME, 0.0, 1.0)
-		tint.a = grow
-		rise = (1.0 - grow) * 12.0   # sobe do chão
-	draw_texture_rect(texture, PixelArt.floor_rect(texture, lotus_at + Vector2(0, rise)), false, tint)
+		texture = sprouts[sprouts.size() - 1]
+	elif lotus_state == "opening":
+		if lotus_timer < LOTUS_OPEN_DELAY:
+			var grow = clampf(lotus_timer / LOTUS_OPEN_DELAY, 0.0, 0.999)
+			texture = sprouts[int(grow * sprouts.size())]
+			tint.a = clampf(lotus_timer / 0.15, 0.0, 1.0)
+		else:
+			var k = clampf((lotus_timer - LOTUS_OPEN_DELAY) / LOTUS_OPEN_TIME, 0.0, 0.999)
+			texture = opens[int(k * opens.size())]
+	var size = texture.get_size()
+	draw_texture_rect(texture, Rect2(Vector2(lotus_at.x - size.x / 2.0, lotus_at.y - size.y + 3), size), false, tint)
 	if lotus_state == "open":
 		for i in range(5):
 			var p = lotus_at + Vector2(sin(clock + i * 2) * 38, -32 - fposmod(clock * 14 + i * 19, 58))
-			draw_rect(Rect2(p.snapped(Vector2(4, 4)), Vector2(4, 4)), Color("ffe8a6"))
+			draw_rect(Rect2(p.snapped(Vector2(4, 4)), Vector2(4, 4)), Color(1.0, 0.85, 0.42))
 
 func _draw_lotus(at: Vector2, lit: bool) -> void:
 	draw_texture_rect(lotus_art, PixelArt.floor_rect(lotus_art, at), false, Color.WHITE if lit else Color("d7d6c4"))

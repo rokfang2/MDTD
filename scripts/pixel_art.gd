@@ -157,6 +157,19 @@ static func guardian_death(frame: int) -> Texture2D:
 	baselines[texture.get_instance_id()] = 88
 	return texture
 
+# Inimigos novos (folhas do Gemini recortadas por docs/arte_ia/24_inimigos/recortar.py):
+# quadros já no tamanho do mundo, desenhados em escala 1, todos virados para a esquerda.
+const ENEMY_DIR = "res://assets/inimigos/novos/"
+const ENEMY_SHEETS = {"scout": "chifruda", "spitter": "cuspidora", "fly": "voadora"}
+
+static func enemy_frame(sheet: String, anim: String, frame: int) -> Texture2D:
+	var path = ENEMY_DIR + "%s_%s_%d.png" % [sheet, anim, frame]
+	if cache.has(path):
+		return cache[path]
+	var texture = load(path) as Texture2D if ResourceLoader.exists(path) else null
+	cache[path] = texture
+	return texture
+
 static func insect(flying: bool = false, frame: int = 0, spitter: bool = false) -> Texture2D:
 	frame = posmod(frame,4)
 	var key = "insect_%s_%d_%s" % [flying,frame,spitter]

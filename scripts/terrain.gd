@@ -4,12 +4,16 @@ var Level = preload("res://scripts/level_data.gd")
 const Atlas = preload("res://scripts/style_atlas.gd")
 const EnvironmentArt = preload("res://scripts/style_environment.gd")
 var mode = "trail"
+var view_zoom = 1.0   # o fundo cobre a área maior quando a câmera se afasta
 var room: Dictionary = {}
 var root_art: Texture2D
 var stone_art: Texture2D
 var branch_art: Texture2D
 var branch_variants: Dictionary = {}
 var branch_sources: Array[Image] = []
+# Arena com fundo pintado (ex.: a câmara do Ninho): recorte 1280x720 desenhado 1:1, chão já na imagem.
+var arena_bg: Texture2D = null
+var arena_bg_region = Rect2()
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -36,12 +40,23 @@ func _ready() -> void:
 			stone_pixels.resize(128,16,Image.INTERPOLATE_NEAREST)
 			Atlas.simplify(stone_pixels)
 			stone_art = ImageTexture.create_from_image(stone_pixels)
-	var soil = preload("res://scripts/soil_layer.gd").new()
-	soil.mode = mode
-	soil.Level = Level
-	soil.room = room
-	soil.z_index = -1
-	add_child(soil)
+	if _painted():
+		pass   # cena pintada: chão e plataformas já estão na imagem de fundo
+	elif _kit() != "":
+		# Sala com kit de peças novo: ele desenha chão, solo e plataformas.
+		var kit_node = preload("res://scripts/kit_terreno.gd").new()
+		kit_node.room = room
+		kit_node.kit_name = _kit()
+		kit_node.view_zoom = view_zoom
+		kit_node.z_index = -1
+		add_child(kit_node)
+	else:
+		var soil = preload("res://scripts/soil_layer.gd").new()
+		soil.mode = mode
+		soil.Level = Level
+		soil.room = room
+		soil.z_index = -1
+		add_child(soil)
 	# No santuário o fundo é a imagem própria (ver world.gd): não desenha
 	# o fundo da trilha por cima dela, só o chão e o solo.
 	if mode != "sanctuary":
@@ -51,13 +66,25 @@ func _ready() -> void:
 			room_bg = load(String(room["bg"])) as Texture2D
 			if room_bg == null:
 				push_error("sala: fundo ausente: " + String(room["bg"]) + " — usando fundo gerado")
-		if room_bg != null:
+		if arena_bg != null:
+			var scene = Sprite2D.new()
+			scene.texture = arena_bg
+			scene.centered = false
+			scene.region_enabled = true
+			scene.region_rect = arena_bg_region
+			scene.z_index = -2
+			scene.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			add_child(scene)
+		elif room_bg != null:
 			# O fundo da sala cobre a tela inteira, centrado na sala.
 			var backdrop = Sprite2D.new()
 			backdrop.texture = room_bg
-			var fit = maxf(room_width / room_bg.get_width(), 720.0 / room_bg.get_height())
+			var fit = maxf((room_width + 1280.0 / view_zoom - 1280.0) / room_bg.get_width(), 720.0 / view_zoom / room_bg.get_height())
 			backdrop.scale = Vector2.ONE * fit
 			backdrop.position = Vector2(room_width * 0.5, 360)
+			if room.has("bg_top"):
+				# Cena pintada mais alta que a tela: a sala diz onde fica o topo da imagem.
+				backdrop.position.y = float(room["bg_top"]) + room_bg.get_height() * fit * 0.5
 			backdrop.z_index = -2
 			backdrop.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			add_child(backdrop)
@@ -72,8 +99,14 @@ func _ready() -> void:
 			background.z_index = -2
 			add_child(background)
 
+func _kit() -> String:
+	return String(room.get("kit", "")) if mode == "trail" and not room.is_empty() else ""
+
+func _painted() -> bool:
+	return (mode == "trail" and not room.is_empty() and bool(room.get("painted", false))) or arena_bg != null
+
 func _draw() -> void:
-	if root_art == null:
+	if root_art == null or _kit() != "" or _painted():
 		return
 	var ground: Array[Rect2] = []
 	if mode == "trail" and not room.is_empty():

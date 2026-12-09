@@ -25,6 +25,8 @@ const FONT_SIZE = 24
 const BOX = Rect2(90, 496, 1100, 190)
 
 var index = -1
+# Quadros desta sequência: a introdução usa SLIDES; outras cenas (ex.: o dash no Mirante) trocam antes de entrar na árvore.
+var slides: Array = SLIDES
 var state = "starting"            # starting | fading_in | typing | waiting | fading_out | done
 var text = ""
 var shown = 0
@@ -130,7 +132,7 @@ func _make_blip() -> AudioStreamWAV:
 
 func _show_slide(i: int) -> void:
 	index = i
-	text = SLIDES[i].text
+	text = slides[i].text
 	shown = 0
 	wait = 0.0
 	blip_count = 0
@@ -138,9 +140,9 @@ func _show_slide(i: int) -> void:
 	label.visible_characters = 0
 	box.visible = false
 	arrow.visible = false
-	var slide_tex = load(SLIDES[i].image) as Texture2D
+	var slide_tex = load(slides[i].image) as Texture2D
 	if slide_tex == null:
-		push_error("intro: imagem ausente: " + SLIDES[i].image)
+		push_error("intro: imagem ausente: " + slides[i].image)
 	picture.texture = slide_tex
 	picture.scale = Vector2.ONE
 	if zoom_tween:
@@ -211,7 +213,7 @@ func _leave_slide(next_index: int) -> void:
 		fade_tween.kill()
 	fade_tween = create_tween()
 	fade_tween.tween_property(fade, "color:a", 1.0, FADE_OUT)
-	if next_index >= SLIDES.size():
+	if next_index >= slides.size():
 		fade_tween.tween_callback(_finish)
 	else:
 		fade_tween.tween_callback(_show_slide.bind(next_index))

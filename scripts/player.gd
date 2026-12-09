@@ -58,6 +58,13 @@ var jump_buffer = 0.0
 var clock = 0.0
 var enabled = true
 var has_fragment = false
+# Copas (fase 1): o impulso da Rede controla o druida. controlled faz ele andar sozinho
+# (controlled_axis) e ignorar pulo/dash/ataque; wind empurra (velocidade somada ao alvo).
+var controlled = false
+var controlled_axis = 0.0
+var wind = 0.0
+# O dash só existe depois do Mirante (fase 1); nas outras fases ele vem liberado.
+var can_dash = true
 var dash_direction = 1.0
 var attack_facing = 1.0
 var dash_buffer = 0.0
@@ -151,7 +158,7 @@ func _physics_process(dt: float) -> void:
 		_apply_hd_sprite()
 		queue_redraw()
 		return
-	crouching = Input.is_action_pressed("down") and is_on_floor()
+	crouching = Input.is_action_pressed("down") and is_on_floor() and not controlled
 	if crouching and hurt_lock <= 0:
 		# Agachar planta os pés imediatamente; recuo de dano mantém prioridade.
 		velocity.x = 0
@@ -171,19 +178,21 @@ func _physics_process(dt: float) -> void:
 	var axis = Input.get_axis("left", "right")
 	if inverted > 0:
 		axis *= -1
+	if controlled:
+		axis = controlled_axis
 	var at_left_wall = position.x <= min_x + 0.5
 	if at_left_wall and axis < 0:
 		axis = 0.0
 	if axis != 0 and dash_time <= 0 and attack_time <= 0 and hurt_lock <= 0:
 		facing = signf(axis)
 	coyote = 0.0 if dropping > 0 else (0.12 if is_on_floor() else maxf(0, coyote - dt))
-	jump_buffer = 0.0 if dropping > 0 else (0.13 if Input.is_action_just_pressed("jump") else maxf(0, jump_buffer - dt))
-	dash_buffer = 0.12 if Input.is_action_just_pressed("dash") else maxf(0, dash_buffer - dt)
+	jump_buffer = 0.0 if dropping > 0 or controlled else (0.13 if Input.is_action_just_pressed("jump") else maxf(0, jump_buffer - dt))
+	dash_buffer = 0.0 if controlled else (0.12 if Input.is_action_just_pressed("dash") else maxf(0, dash_buffer - dt))
 	if Input.is_action_just_pressed("dash") and numb > 0:
 		dash_refused.emit()
 	if crouching or (at_left_wall and facing < 0):
 		dash_buffer = 0
-	attack_buffer = 0.12 if Input.is_action_just_pressed("attack") else maxf(0, attack_buffer - dt)
+	attack_buffer = 0.0 if controlled else (0.12 if Input.is_action_just_pressed("attack") else maxf(0, attack_buffer - dt))
 	if jump_buffer > 0 and not crouching and coyote > 0 and dash_time <= 0 and hurt_lock <= 0:
 		velocity.y = JUMP
 		coyote = 0
@@ -213,7 +222,7 @@ func _physics_process(dt: float) -> void:
 			var acceleration = GROUND_ACCEL if was_on_floor else AIR_ACCEL
 			if axis == 0 and was_on_floor:
 				acceleration = BRAKE
-			velocity.x = 0 if crouching else move_toward(velocity.x, axis * SPEED, dt * acceleration)
+			velocity.x = 0 if crouching else move_toward(velocity.x, axis * SPEED + wind, dt * acceleration)
 		var gravity_scale = 1.35 if velocity.y > 0 else 1.0
 		if absf(velocity.y) < 110 and Input.is_action_pressed("jump"):
 			gravity_scale = 0.62
@@ -286,6 +295,8 @@ func _physics_process(dt: float) -> void:
 	queue_redraw()
 
 func try_dash() -> bool:
+	if not can_dash:
+		return false
 	if praying or not enabled or numb > 0 or dash_cooldown > 0 or hurt_lock > 0 or dash_time > 0 or (is_on_floor() and Input.is_action_pressed("down")):
 		return false
 	if dash_hunger and not dash_fed:
@@ -335,14 +346,8 @@ func take_damage(amount: int, source: Vector2) -> void:
 	praying = false
 	hp = maxi(0, hp - amount)
 	invulnerable = 1.15
-	hurt_lock = 0.18
-	dash_time = 0
-	attack_pending = false
-	attack_time = 0
-	var away = signf(position.x - source.x)
-	if away == 0:
-		away = -facing
-	velocity = Vector2(away * 285, -230)
+	# Dano sem animação: nada de pose de dor, empurrão ou golpe cortado; o druida só pisca
+	# durante a invencibilidade (ver o piscar em _physics_process).
 	hurt.emit()
 	if hp == 0:
 		enabled = false

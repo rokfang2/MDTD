@@ -84,8 +84,7 @@ func _run() -> void:
 	check(Sanctuary.EXIT_X > Sanctuary.LOTUS_POS.x, "a saída do santuário fica à direita da lótus")
 	check(ResourceLoader.exists(Sanctuary.BACKDROP), "a imagem do santuário existe")
 	var backdrop = load(Sanctuary.BACKDROP) as Texture2D
-	# O fundo é reduzido uniformemente até caber em 1280x720, então só
-	# precisa cobrir a tela (a imagem enviada é 1672x941).
+	# Panorâmica no padrão dos fundos da fase 1: 720 de altura, mais larga que a tela.
 	check(backdrop.get_image().get_size().x >= 1280 and backdrop.get_image().get_size().y >= 720, "a imagem do santuário cobre a tela")
 
 	# --- título do menu: imagem com a dualidade planta e fungo --------------
@@ -117,24 +116,27 @@ func _run() -> void:
 	check(player.is_on_floor(), "o druida nasce sobre o chão do santuário")
 
 	# --- chão e fundo -------------------------------------------------------------
-	# O chão já faz parte da imagem do santuário: não há terreno desenhado por
-	# cima, só a colisão plana em y 590, onde os NPCs pisam.
+	# O chão já faz parte da imagem panorâmica do santuário: não há terreno
+	# desenhado por cima, só a colisão plana em y 590, onde os NPCs pisam. As
+	# posições x da imagem passam pelo zoom da câmera (world._sx).
 	var backdrop_sprite = null
 	for child in game.world.get_children():
 		if child is Sprite2D and child.texture != null and child.texture.resource_path == Sanctuary.BACKDROP:
 			backdrop_sprite = child
-	check(game.world.platforms == [Sanctuary.GROUND], "o chão do santuário é a faixa plana da imagem")
-	check(backdrop_sprite != null and is_equal_approx(backdrop_sprite.position.y, 360.0 - Sanctuary.BACKDROP_LIFT), "o fundo do santuário fica erguido sobre o chão")
+	var world = game.world
+	check(world.platforms.size() == 1 and is_equal_approx(world.platforms[0].position.y, Sanctuary.GROUND.position.y) and world.platforms[0].size.x >= world._world_width(), "o chão do santuário é uma faixa plana na largura toda da imagem")
+	check(backdrop_sprite != null and is_equal_approx(backdrop_sprite.position.y + (Sanctuary.IMG_GROUND_Y - 360.0) * backdrop_sprite.scale.y, Sanctuary.GROUND.position.y), "a linha do chão da imagem cai no chão do santuário")
+	check(is_equal_approx(world.camera.zoom.x, world.view_zoom), "a câmera do santuário usa o zoom da parte 1")
 
 	# --- falar com uma planta ---------------------------------------------------
 	# Fora da margem do lago (LAKE_EDGE_X), em frente à primeira planta.
-	player.position = Vector2(float(Sanctuary.NPCS[0]["x"]), 590)
+	player.position = Vector2(world._sx(float(Sanctuary.NPCS[0]["x"])), 590)
 	await frames(3)
 	await press("interact")
 	check(game.notice_label.text == String(Sanctuary.NPCS[0]["line"]), "ouvir a planta mostra a fala dela")
 
 	# --- margem do lago: segurar "esquerda" não faz o druida correr nem virar ---
-	player.position = Vector2(Sanctuary.LAKE_EDGE_X, 590)
+	player.position = Vector2(world._sx(Sanctuary.LAKE_EDGE_X), 590)
 	player.velocity = Vector2.ZERO
 	player.facing = 1.0
 	await frames(3)
@@ -143,10 +145,10 @@ func _run() -> void:
 	var lake_vx = player.velocity.x
 	var lake_facing = player.facing
 	Input.action_release("left")
-	check(lake_vx == 0.0 and lake_facing == 1.0 and player.position.x == Sanctuary.LAKE_EDGE_X, "na margem do lago, 'esquerda' não move nem vira o druida")
+	check(lake_vx == 0.0 and lake_facing == 1.0 and player.position.x == world._sx(Sanctuary.LAKE_EDGE_X), "na margem do lago, 'esquerda' não move nem vira o druida")
 
 	# --- saída leva direto à primeira fase --------------------------------------
-	player.position = Vector2(Sanctuary.EXIT_X, 590)
+	player.position = Vector2(world._sx(Sanctuary.EXIT_X), 590)
 	await frames(3)
 	await press("interact")
 	check(await wait_for(func(): return game.world.mode == "trail", 10), "a saída do santuário entra na trilha")
