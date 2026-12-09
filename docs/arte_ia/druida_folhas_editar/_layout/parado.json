@@ -1,0 +1,24 @@
+{
+ "celula": [
+  34,
+  56
+ ],
+ "quadros": [
+  {
+   "pasta": "pixel_parado",
+   "arquivo": "q01.png",
+   "x": 0,
+   "y": 0,
+   "w": 34,
+   "h": 56
+  },
+  {
+   "pasta": "pixel_parado",
+   "arquivo": "q02.png",
+   "x": 34,
+   "y": 0,
+   "w": 34,
+   "h": 56
+  }
+ ]
+}

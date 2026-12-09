@@ -77,10 +77,13 @@ func _run() -> void:
 	player.facing = 1
 	var start = player.position.x
 	player.try_dash()
-	await frames(10)
+	for i in range(30):   # mede no fim do dash, seja qual for a duração
+		if player.dash_time <= 0:
+			break
+		await frames(1)
 	var distance = player.position.x - start
 	print("METRIC: distância dash=", distance)
-	check(distance > 120 and distance < 155, "distância de dash entre 120 e 155 px")
+	check(distance > 160 and distance < 195, "distância de dash entre 160 e 195 px")
 	await reset(Vector2(1240, 590))
 	player.facing = 1
 	player.try_dash()

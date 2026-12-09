@@ -17,6 +17,7 @@ var props_node: Node2D
 
 func _init() -> void:
 	use_rooms = true
+	view_zoom = 1.0   # fases 4 e 5: câmera sem o zoom de teste da parte 1
 
 func _ready() -> void:
 	super._ready()

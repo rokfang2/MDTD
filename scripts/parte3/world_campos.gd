@@ -38,6 +38,7 @@ var calm_playing = false
 
 func _init() -> void:
 	Level = LevelCampos
+	view_zoom = 1.0   # parte 3: câmera sem o zoom de teste da parte 1
 	use_rooms = false   # parte 3 mantém o mapa linear antigo, sem salas
 	boss_script = Claviceps
 	boss_intro = "CLAVICEPS  ·  o Coro Envenenado"

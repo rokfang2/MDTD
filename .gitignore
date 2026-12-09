@@ -101,3 +101,5 @@ __pycache__/
 export_presets.cfg
 *.exe
 *.apk
+# Quadros do druida (vídeo e pixel) usados pelo player.gd.
+!/assets/druida_hd/

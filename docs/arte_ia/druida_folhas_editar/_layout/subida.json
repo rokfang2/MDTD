@@ -1,0 +1,80 @@
+{
+ "celula": [
+  44,
+  60
+ ],
+ "quadros": [
+  {
+   "pasta": "pixel_subida",
+   "arquivo": "q01.png",
+   "x": 0,
+   "y": 0,
+   "w": 44,
+   "h": 60
+  },
+  {
+   "pasta": "pixel_subida",
+   "arquivo": "q02.png",
+   "x": 44,
+   "y": 0,
+   "w": 44,
+   "h": 60
+  },
+  {
+   "pasta": "pixel_subida",
+   "arquivo": "q03.png",
+   "x": 88,
+   "y": 0,
+   "w": 44,
+   "h": 60
+  },
+  {
+   "pasta": "pixel_subida",
+   "arquivo": "q04.png",
+   "x": 132,
+   "y": 0,
+   "w": 44,
+   "h": 60
+  },
+  {
+   "pasta": "pixel_subida",
+   "arquivo": "q05.png",
+   "x": 176,
+   "y": 0,
+   "w": 44,
+   "h": 60
+  },
+  {
+   "pasta": "pixel_subida",
+   "arquivo": "q06.png",
+   "x": 220,
+   "y": 0,
+   "w": 44,
+   "h": 60
+  },
+  {
+   "pasta": "pixel_subida",
+   "arquivo": "q07.png",
+   "x": 264,
+   "y": 0,
+   "w": 44,
+   "h": 60
+  },
+  {
+   "pasta": "pixel_subida",
+   "arquivo": "q08.png",
+   "x": 308,
+   "y": 0,
+   "w": 44,
+   "h": 60
+  },
+  {
+   "pasta": "pixel_subida",
+   "arquivo": "q09.png",
+   "x": 352,
+   "y": 0,
+   "w": 44,
+   "h": 60
+  }
+ ]
+}

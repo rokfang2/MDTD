@@ -45,6 +45,22 @@ func _run() -> void:
 	var trail = {"pos": player.position + Vector2(40,0), "life": 0.1, "texture": texture, "flip": true}
 	var trail_centre = (span(player.ghost_rect(trail)).x + span(player.ghost_rect(trail)).y) * 0.5
 	check(absf(trail_centre - 40.0) < 1.0, "rastro do dash à esquerda fica a 40 px, perto do personagem (centro %.1f)" % trail_centre)
+	# Druida em pixel art: o rastro é o próprio quadro do sprite, no mesmo lugar em que ele estava.
+	for dir in [1.0, -1.0]:
+		player.velocity = Vector2.ZERO
+		player.dash_cooldown = 0
+		player.facing = dir
+		await frames(4)
+		player.ghosts.clear()
+		player.try_dash()
+		await frames(1)
+		var ghost = player.ghosts[0] if not player.ghosts.is_empty() else {}
+		var ok = ghost.has("offset")
+		var expected = Rect2(ghost.get("pos", Vector2.ZERO) - player.position + ghost.get("offset", Vector2.ZERO), ghost.texture.get_size() if ghost.has("texture") else Vector2.ZERO)
+		var got = player.ghost_rect(ghost) if ghost.has("texture") else Rect2()
+		var same = is_equal_approx(span(got).x, expected.position.x) and is_equal_approx(span(got).y, expected.end.x) and is_equal_approx(got.position.y, expected.position.y)
+		check(ok and same and (got.size.x < 0.0) == (dir < 0.0), "rastro em pixel art é o próprio quadro, no lugar do druida (dash %s)" % ("esquerda" if dir < 0 else "direita"))
+		await frames(30)
 	game.queue_free()
 	await frames(2)
 	print("RESULT: ",checks-failures,"/",checks," dash ghost checks passed")

@@ -1,0 +1,48 @@
+{
+ "chao": {
+  "size": [
+   112,
+   52
+  ],
+  "walk": 3
+ },
+ "ponta_esq": {
+  "size": [
+   56,
+   52
+  ],
+  "walk": 3,
+  "top_from": 21,
+  "top_to": 55
+ },
+ "ponta_dir": {
+  "size": [
+   56,
+   52
+  ],
+  "walk": 3,
+  "top_from": 0,
+  "top_to": 34
+ },
+ "plat_p": {
+  "size": [
+   44,
+   31
+  ],
+  "walk": 2
+ },
+ "plat_m": {
+  "size": [
+   70,
+   34
+  ],
+  "walk": 2
+ },
+ "plat_g": {
+  "size": [
+   102,
+   32
+  ],
+  "walk": 2
+ }
+}

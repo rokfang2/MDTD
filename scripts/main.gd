@@ -33,6 +33,18 @@ var room_id = "entrada"
 var checkpoint_room = "entrada"
 var checkpoint_lit = false
 var flower = false
+var chefe1 = false          # o Hospedeiro do Ninho foi vencido (capítulo 1)
+var corpse_x = 1668.0       # onde o corpo dele ficou, em x da sala do Ninho
+var carry_hp = -1           # vida do druida levada de uma sala para a outra (-1: nasce cheio)
+const NINHO_ARENA_BG = "res://assets/textures/cena_ninho.png"
+const NINHO_ARENA_REGION = Rect2(1440, 232, 1280, 720)   # câmara do Ninho, faixa de terra em y 590
+# Dash: na fase 1 só existe depois do Mirante (cena de ganho); nas outras fases vem liberado.
+var dash = true
+var fala
+const DASH_SLIDES = [
+	{"image": "res://assets/intro/dash_1_copas.png", "text": "No alto das copas, o vento da Rede já não prende o druida. Ele vê a floresta inteira de cima."},
+	{"image": "res://assets/intro/dash_2_impulso.png", "text": "O vento entra no seu corpo e vira impulso. Agora ele avança num salto de ar.  (Shift: dash)"},
+]
 # Capítulo atual (scripts/chapters.gd) e flor da parte 3.
 var chapter = 1
 var lavanda = false
@@ -98,6 +110,8 @@ func _ready() -> void:
 		start_world("arena")
 	elif "--trail" in args:
 		start_world("trail")
+	elif "--santuario" in args:
+		start_world("sanctuary")
 	for arg in args:
 		if arg.begins_with("--capture="):
 			captures.append(arg.trim_prefix("--capture="))
@@ -210,6 +224,8 @@ func _button(parent: Node, text: String, at: Vector2, callback: Callable, primar
 
 func show_menu() -> void:
 	state = "menu"
+	if is_instance_valid(fala):
+		fala.stop()
 	if world != null and is_instance_valid(world):
 		remove_child(world)
 		world.queue_free()
@@ -276,6 +292,9 @@ func new_game() -> void:
 	eaten_fruits.clear()
 	memories.clear()
 	flower = false
+	chefe1 = false
+	corpse_x = 1668.0
+	dash = chapter != 1
 	lavanda = false
 	coroa = false
 	oxalis = false
@@ -291,6 +310,8 @@ func _start_room(id: int) -> String:
 func start_travel(id: int) -> void:
 	var leaving = chapter
 	chapter = id
+	if id != 1:
+		dash = true
 	checkpoint = Chapters.data(id).start
 	room_id = _start_room(id)
 	checkpoint_room = room_id
@@ -343,6 +364,9 @@ func continue_game() -> void:
 	checkpoint = Vector2(float(saved[0]), float(saved[1]))
 	memories.assign(save_data.get("memories", []))
 	flower = bool(save_data.get("flower", false))
+	chefe1 = bool(save_data.get("chefe1", flower))
+	corpse_x = float(save_data.get("corpse_x", 1668.0))
+	dash = bool(save_data.get("dash", int(save_data.get("chapter", 1)) != 1))
 	lavanda = bool(save_data.get("lavanda", false))
 	coroa = bool(save_data.get("coroa", false))
 	oxalis = bool(save_data.get("oxalis", false))
@@ -407,12 +431,22 @@ func start_world(mode: String) -> void:
 # spawn_vy é a velocidade vertical de chegada (caindo do topo ou subindo
 # da boca do poço); nas bordas é zero.
 func start_room(id: String, spawn: Vector2, facing: float = 1.0, spawn_vy: float = 0.0) -> void:
+	# Ninho (capítulo 1): sem a Calêndula, a câmara ainda tem o guardião — vira a luta.
+	if id == "ninho" and chapter == 1 and not chefe1:
+		_create_world("arena")
+		return
 	room_id = id
 	_create_world("trail", spawn, true, facing, spawn_vy)
 
 func _on_room_exited(exit: Dictionary) -> void:
 	if state != "playing" or world == null or not is_instance_valid(world):
 		return
+	# Saída que avança de fase (ex.: o poço das Ruínas): vai para a travessia do próximo capítulo.
+	if String(exit["to"]) == "@proxima_fase":
+		var next = Chapters.next_after(chapter)
+		if next != 0:
+			start_travel(next)
+			return
 	state = "transition"
 	world.process_mode = Node.PROCESS_MODE_DISABLED
 	# Fade de saída sobre o HUD (filho de layer, não de ui, para _clear não removê-lo).
@@ -425,6 +459,8 @@ func _on_room_exited(exit: Dictionary) -> void:
 	await tween.finished
 	if not is_instance_valid(fade):
 		return
+	# A vida não reseta ao trocar de sala: só a lótus (salvar) e a morte a restauram.
+	carry_hp = world.player.hp if is_instance_valid(world) else -1
 	start_room(String(exit["to"]), exit["spawn"], float(exit.get("facing", 1.0)), float(exit.get("spawn_vy", 0.0)))
 	world.process_mode = Node.PROCESS_MODE_DISABLED
 	var tween2 = create_tween()
@@ -474,6 +510,17 @@ func _create_world(mode: String, spawn: Vector2 = Vector2.ZERO, has_spawn: bool 
 		world.has_spawn = has_spawn
 		world.spawn_facing = facing
 		world.spawn_vy = spawn_vy
+	if mode == "arena" and chapter == 1:
+		# A luta do capítulo 1 é na câmara do Ninho: o druida chega pelo túnel da direita.
+		world.arena_bg = NINHO_ARENA_BG
+		world.arena_bg_region = NINHO_ARENA_REGION
+		world.arena_player_spawn = Vector2(1080, 590)
+		world.arena_boss_x = 300.0
+		world.arena_reward = false
+		world.guardian_fallen.connect(_guardian_fallen)
+	if mode == "trail" and chapter == 1:
+		world.ninho_corpse_x = corpse_x if chefe1 else -1.0
+		world.calendula_found.connect(_calendula_found)
 	world.entered_arena.connect(func(): start_world.call_deferred("arena"))
 	world.entered_trail.connect(func(): start_world.call_deferred("trail"))
 	world.room_exited.connect(_on_room_exited)
@@ -487,6 +534,13 @@ func _create_world(mode: String, spawn: Vector2 = Vector2.ZERO, has_spawn: bool 
 	_build_hud(mode)
 	add_child(world)
 	world.player.died.connect(_death)
+	if carry_hp > 0:
+		world.player.hp = carry_hp
+	carry_hp = -1
+	world.player.can_dash = dash
+	if world.has_signal("speech"):
+		world.speech.connect(show_speech)
+		world.dash_gained.connect(_dash_cutscene)
 	if mode == "arena":
 		show_notice(info.arena_notice, 3)
 
@@ -568,6 +622,8 @@ func _update_hud(dt: float) -> void:
 	var status = ""
 	if world.player.numb > 0:
 		status += "DORMÊNCIA %.1fs   " % world.player.numb
+	elif not dash:
+		pass
 	elif world.player.dash_cooldown > 0:
 		status += "Dash %.1fs   " % world.player.dash_cooldown
 	else:
@@ -604,6 +660,69 @@ func _health_text() -> String:
 		text += "◆  " if i < world.player.hp else "◇  "
 	return text
 
+## Fala do druida no jogo (caixa embaixo, sem pausar).
+func show_speech(message: String, duration: float = 3.5) -> void:
+	if not is_instance_valid(fala):
+		fala = load("res://scripts/fala.gd").new()
+		add_child(fala)
+	# Fala nova substitui a sequência antiga (quem quer sequência põe a fila depois desta chamada).
+	fala.queue.clear()
+	fala.visible = true
+	fala.process_mode = Node.PROCESS_MODE_INHERIT
+	fala.say(message, duration)
+
+## Ninho: o Hospedeiro caiu. A fala conta o que houve e o druida segue na sala calma do Ninho
+## (a arena é a câmara do meio da cena: x da arena -> x da sala).
+func _guardian_fallen(boss_x: float) -> void:
+	chefe1 = true
+	corpse_x = (NINHO_ARENA_REGION.position.x + boss_x) * 0.87890625 - 160.0
+	_write_save()
+	show_speech("O Hospedeiro caiu. Os fios que o moviam se soltam do teto... e algo brilha além do arco de pedra.", 3.5)
+	await get_tree().create_timer(4.5).timeout
+	if world == null or not is_instance_valid(world) or world.mode != "arena" or state != "playing":
+		return
+	var px = (NINHO_ARENA_REGION.position.x + world.player.position.x) * 0.87890625 - 160.0
+	_on_room_exited({"to": "ninho", "spawn": Vector2(px, 628), "facing": world.player.facing, "spawn_vy": 0.0})
+
+## Ruínas: o druida colhe a Calêndula, a 1ª flor sagrada.
+func _calendula_found() -> void:
+	flower = true
+	world.flower = true
+	_build_hud(world.mode)
+	_write_save()
+	audio.play(String(Chapters.data(chapter).get("victory_sound", "bencao_calendula")))
+	if is_instance_valid(fala):
+		fala.queue.clear()
+	show_speech("A Calêndula... o Hospedeiro a guardava aqui, logo depois do ninho.", 3.0)
+	fala.queue = [
+		"O tato desperta. Sinto meu corpo de novo: a Rede não manda mais em mim.",
+		"F  ·  a Calêndula cura a dormência. Agora as copas não vão me segurar.",
+	]
+
+## Mirante: o druida ganha o dash. Pausa o mundo, mostra a sequência no estilo da introdução
+## e libera o dash ao terminar (o save guarda na próxima oração, como o resto).
+func _dash_cutscene() -> void:
+	if dash or world == null:
+		return
+	state = "cutscene"
+	world.process_mode = Node.PROCESS_MODE_DISABLED
+	# A cena tem a própria caixa de texto: a fala do jogo não pode ficar por cima dela.
+	if is_instance_valid(fala):
+		fala.stop()
+	var scene = Intro.new()
+	scene.slides = DASH_SLIDES
+	scene.finished.connect(func():
+		if is_instance_valid(scene):
+			remove_child(scene)
+			scene.queue_free()
+		dash = true
+		if world != null and is_instance_valid(world):
+			world.player.can_dash = true
+			world.process_mode = Node.PROCESS_MODE_INHERIT
+		state = "playing"
+		show_notice("Shift · dash", 4))
+	add_child(scene)
+
 func show_notice(message: String, duration: float = 3.0) -> void:
 	if is_instance_valid(notice_label):
 		notice_label.text = message
@@ -625,6 +744,10 @@ func _overlay(title: String, subtitle: String, accent: Color = DialogFrame.MOSS)
 func show_pause() -> void:
 	state = "paused"
 	world.process_mode = Node.PROCESS_MODE_DISABLED
+	# A fala espera escondida atrás da pausa e continua ao retomar.
+	if is_instance_valid(fala):
+		fala.visible = false
+		fala.process_mode = Node.PROCESS_MODE_DISABLED
 	audio.set_focus("pause")
 	audio.play("pausa_abrir")
 	_overlay("Entre uma respiração e outra", "O mundo espera. A luz permanece acesa.\n\nJ / clique: ataque · Shift: dash · E: interagir")
@@ -636,6 +759,9 @@ func resume_game() -> void:
 	_clear(ui)
 	state = "playing"
 	world.process_mode = Node.PROCESS_MODE_INHERIT
+	if is_instance_valid(fala):
+		fala.visible = true
+		fala.process_mode = Node.PROCESS_MODE_INHERIT
 	audio.stop_speech()
 	audio.set_focus("")
 	if not from_memory:
@@ -760,7 +886,11 @@ func _victory() -> void:
 	audio.speak("flor", blessing, 7)
 	_label(ui, info.victory_footer, Vector2(347, 422), 13, MINT, 590)
 	var next = Chapters.next_after(chapter)
-	if next != 0:
+	if chapter == 1:
+		# A Calêndula brotou no Ninho: segue a pé (volta às copas pelo dash; o poço das Ruínas leva à fase 2).
+		_button(ui, "Continuar", Vector2(347, 460), func(): start_room("ninho", Vector2(1640, 628), -1.0), true, 390).grab_focus()
+		_button(ui, "Menu", Vector2(753, 460), show_menu, false, 150)
+	elif next != 0:
 		# A próxima fase pronta (a parte 2 entra aqui quando estiver em ORDER).
 		_button(ui, "Seguir viagem · " + Chapters.data(next).title, Vector2(347, 460), func(): start_travel(next), true, 390).grab_focus()
 		_button(ui, "Repetir luta", Vector2(753, 460), func(): start_world("arena"), false, 150)
@@ -781,7 +911,7 @@ func _read_save() -> void:
 func _write_save() -> void:
 	if not persist_progress:
 		return
-	save_data = {"version": 1, "chapter": chapter, "checkpoint": [checkpoint.x, checkpoint.y], "room": checkpoint_room, "checkpoint_lit": checkpoint_lit, "memories": memories, "flower": flower, "lavanda": lavanda, "coroa": coroa, "oxalis": oxalis, "ending": ending}
+	save_data = {"version": 1, "chapter": chapter, "checkpoint": [checkpoint.x, checkpoint.y], "room": checkpoint_room, "checkpoint_lit": checkpoint_lit, "memories": memories, "flower": flower, "chefe1": chefe1, "corpse_x": corpse_x, "dash": dash, "lavanda": lavanda, "coroa": coroa, "oxalis": oxalis, "ending": ending}
 	var file = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(save_data))
@@ -802,7 +932,12 @@ func _draw() -> void:
 			draw_rect(Rect2(at.snapped(Vector2(4, 4)), Vector2(4, 4)), Color(0.7, 1, 0.8, 0.2 + sin(clock + i) * 0.15))
 
 func _capture() -> void:
-	await get_tree().create_timer(0.7).timeout
+	# Teste: --capture-delay=SEGUNDOS para fotografar mais tarde (ex.: no meio do nascimento).
+	var delay = 0.7
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--capture-delay="):
+			delay = float(arg.trim_prefix("--capture-delay="))
+	await get_tree().create_timer(delay).timeout
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(captures[0])
 	await shutdown()
